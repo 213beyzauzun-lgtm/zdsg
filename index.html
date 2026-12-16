@@ -753,7 +753,7 @@
     tumGuvenlikPuanlariniYukle();
 
     function mesafeHesapla(lat1, lon1, lat2, lon2) {
-      if (!lat1 || !lon1 || !lat2 || !lon2) return 9999;
+      if (![lat1, lon1, lat2, lon2].every(v => Number.isFinite(Number(v)))) return 9999;
       const R = 6371;
       const dLat = (lat2 - lat1) * Math.PI / 180;
       const dLon = (lon2 - lon1) * Math.PI / 180;
@@ -823,29 +823,147 @@
       iconAnchor: [11, 11]
     });
 
-    if (navigator.geolocation) {
-      navigator.geolocation.watchPosition((pos) => {
-        guncelEnlem = pos.coords.latitude;
-        guncelBoylam = pos.coords.longitude;
+    // GELİŞMİŞ GPS TAKİP SİSTEMİ
+    // watchPosition tek kez başlatılır; hata ve doğruluk değerleri ayrı yönetilir.
+    let gpsTakipId = null;
+    let gpsDogruKonum = false;
+    let gpsSonHata = null;
+    let gpsIlkKonumAlindi = false;
+    let gpsDogrulukCemberi = null;
 
-        if (!kulkonum) {
-          kulkonum = L.marker([guncelEnlem, guncelBoylam], {
-            icon: konumIkonu,
-            zIndexOffset: 1000
-          }).addTo(map).bindPopup("<b>Şu Anki Konumunuz</b>");
-          map.setView([guncelEnlem, guncelBoylam], 16);
-          document.getElementById('msj').innerText = "Konumunuz bulundu! Arama yapın veya haritadan gitmek istediğiniz yere dokunun.";
-        } else {
-          kulkonum.setLatLng([guncelEnlem, guncelBoylam]);
-          // Navigasyon modundaysan harita kamerası da seninle birlikte ilerler
-          if (navigasyonModu) {
-            map.panTo([guncelEnlem, guncelBoylam], { animate: true });
-          }
-        }
-      }, () => {
-        document.getElementById('msj').innerText = "Konumunuzu vermediniz, harita serbest modda.";
-      }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 });
+    function gpsDurumMesaji(metin) {
+      // GPS güncellemeleri aktif rota/navigasyon bilgisini sürekli ezmesin.
+      if (!navigasyonModu) {
+        document.getElementById("msj").textContent = metin;
+      }
     }
+
+    function gpsTakibiniBaslat() {
+      if (!navigator.geolocation) {
+        gpsDogruKonum = false;
+        gpsDurumMesaji("Tarayıcınız konum özelliğini desteklemiyor. Haritayı serbest kullanabilirsiniz.");
+        return;
+      }
+      if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+        gpsDurumMesaji("GPS için HTTPS bağlantısı veya localhost kullanmalısınız.");
+        // Bazı tarayıcılarda yine de izin isteği mümkün olabilir; takibi başlatmayı dene.
+      }
+
+      // Aynı sayfada yanlışlıkla birden fazla GPS takibi açılmasını önle.
+      if (gpsTakipId !== null) return;
+
+      gpsDurumMesaji("GPS konumunuz alınıyor...");
+
+      gpsTakipId = navigator.geolocation.watchPosition(
+        function (pos) {
+          const enlem = Number(pos.coords.latitude);
+          const boylam = Number(pos.coords.longitude);
+          const dogruluk = Number(pos.coords.accuracy);
+
+          if (!Number.isFinite(enlem) || !Number.isFinite(boylam)) {
+            gpsDogruKonum = false;
+            gpsDurumMesaji("GPS geçerli bir konum bilgisi döndürmedi.");
+            return;
+          }
+
+          guncelEnlem = enlem;
+          guncelBoylam = boylam;
+          gpsDogruKonum = true;
+          gpsSonHata = null;
+
+          const yeniKonum = [enlem, boylam];
+
+          if (!kulkonum) {
+            kulkonum = L.marker(yeniKonum, {
+              icon: konumIkonu,
+              zIndexOffset: 1000,
+              keyboard: false
+            }).addTo(map).bindPopup("<b>Şu Anki Konumunuz</b>");
+
+            // İlk GPS konumu geldiğinde haritayı kullanıcının yakınına taşı.
+            if (!gpsIlkKonumAlindi) {
+              map.setView(yeniKonum, 16);
+              gpsIlkKonumAlindi = true;
+            }
+          } else {
+            kulkonum.setLatLng(yeniKonum);
+          }
+
+          // GPS doğruluğunu haritada yaklaşık bir çemberle göster.
+          if (Number.isFinite(dogruluk) && dogruluk > 0) {
+            if (!gpsDogrulukCemberi) {
+              gpsDogrulukCemberi = L.circle(yeniKonum, {
+                radius: dogruluk,
+                color: "#2878d0",
+                weight: 1,
+                opacity: 0.45,
+                fillColor: "#2878d0",
+                fillOpacity: 0.08,
+                interactive: false
+              }).addTo(map);
+            } else {
+              gpsDogrulukCemberi.setLatLng(yeniKonum);
+              gpsDogrulukCemberi.setRadius(dogruluk);
+            }
+          }
+
+          // Navigasyon sırasında harita GPS konumunu takip eder.
+          if (navigasyonModu) {
+            map.panTo(yeniKonum, { animate: true, duration: 0.35 });
+          }
+
+          // İlk konum alındığında veya doğruluk çok düşük olduğunda kullanıcıyı bilgilendir.
+          if (!gpsIlkKonumAlindi || !navigasyonModu) {
+            const dogrulukMetni = Number.isFinite(dogruluk)
+              ? Math.round(dogruluk) + " metre"
+              : "bilinmiyor";
+            if (Number.isFinite(dogruluk) && dogruluk > 50) {
+              gpsDurumMesaji("GPS sinyali zayıf. Yaklaşık doğruluk: " + dogrulukMetni + ".");
+            } else if (gpsIlkKonumAlindi) {
+              gpsDurumMesaji("Konumunuz bulundu. GPS doğruluğu: " + dogrulukMetni + ".");
+            }
+          }
+        },
+        function (hata) {
+          gpsSonHata = hata.code;
+          gpsDogruKonum = false;
+
+          let mesaj = "Konum alınamadı. Haritayı serbest kullanabilirsiniz.";
+          if (hata.code === 1) {
+            mesaj = "Konum izni verilmedi. Tarayıcı ayarlarından bu siteye konum izni verin.";
+          } else if (hata.code === 2) {
+            mesaj = "Cihaz konumu belirleyemiyor. GPS veya konum servislerini kontrol edin.";
+          } else if (hata.code === 3) {
+            mesaj = "GPS yanıt vermedi. Konum tekrar denenmeye devam edecek.";
+          }
+
+          gpsDurumMesaji(mesaj);
+          console.warn("GPS hatası:", hata.message, "Kod:", hata.code);
+        },
+        {
+          enableHighAccuracy: true,
+          maximumAge: 1000,
+          timeout: 15000
+        }
+      );
+    }
+
+    function gpsTakibiniDurdur() {
+      if (gpsTakipId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(gpsTakipId);
+        gpsTakipId = null;
+      }
+    }
+
+    // Sayfa arka plana/başka sayfaya geçerken GPS kaynağını serbest bırak.
+    window.addEventListener("pagehide", gpsTakibiniDurdur);
+
+    // Sayfaya geri dönülürse konum takibini yeniden başlat.
+    window.addEventListener("pageshow", function () {
+      if (gpsTakipId === null) gpsTakibiniBaslat();
+    });
+
+    gpsTakibiniBaslat();
 
     function kalkanSvg() {
       return '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M12 1.8 21 5v7.2c0 6-3.8 10.7-9 13.8-5.2-3.1-9-7.8-9-13.8V5z"/></svg>';
@@ -1063,8 +1181,8 @@
       }
 
       if (gidilecek) map.removeLayer(gidilecek);
-      gidilecek = L.marker([lat, lng]).addTo(map).bindPopup(`<b>${isim}</b>`).openPopup();
-      document.getElementById('msj').innerText = `Hedef seçildi: ${isim}`;
+      gidilecek = L.marker([lat, lng]).addTo(map).bindPopup(`<b>${htmlGuvenli(isim)}</b>`).openPopup();
+      document.getElementById('msj').textContent = `Hedef seçildi: ${String(isim)}`;
 
       if (!kulkonum) return;
       let baslangic = kulkonum.getLatLng();
