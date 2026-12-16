@@ -666,10 +666,10 @@
       if (katman instanceof L.TileLayer) map.removeLayer(katman);
     });
 
-    // API anahtarı istemeyen ve 403 vermeyen Esri WorldStreetMap katmanı
-    const temelHarita = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+    // Orijinal OpenStreetMap harita katmanı
+    const temelHarita = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      attribution: 'Tiles &copy; Esri',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
       updateWhenZooming: false,
       keepBuffer: 3
     });
