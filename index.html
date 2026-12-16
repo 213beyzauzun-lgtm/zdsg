@@ -79,6 +79,21 @@
       font-size:13px; font-weight:600; text-align:center; color:var(--ink); max-width:calc(100vw - 30px);
     }
 
+    /* Rota seçilince üstte çıkan sade navigasyon çubuğu */
+    #navigasyon-bar {
+      display: none; position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
+      z-index: 1100; background: rgba(255,255,255,.97); border: 1px solid var(--line);
+      border-radius: 14px; padding: 10px 14px; box-shadow: 0 8px 24px rgba(31,45,61,.16);
+      align-items: center; gap: 12px; max-width: calc(100vw - 24px); backdrop-filter: blur(10px);
+    }
+    #navigasyon-bar .nav-bilgi { font-size: 13px; font-weight: 650; color: var(--ink); line-height: 1.35; }
+    #navigasyon-bar .nav-bilgi small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; }
+    #navigasyon-kapat {
+      border: 0; background: #dc3545; color: #fff; border-radius: 9px;
+      padding: 8px 12px; font-size: 12px; font-weight: 650; cursor: pointer; white-space: nowrap;
+    }
+    #navigasyon-kapat:hover { background: #b52a37; }
+
     .btn-rota {
       margin-top:8px; padding:10px 12px; background:#2878d0; color:white;
       border:0; border-radius:9px; cursor:pointer; font-size:13px;
@@ -198,6 +213,7 @@
       .arama-kapsayici { top:76px; left:10px; width:calc(100vw - 20px); max-width:none; }
       .hesap-alani { top:14px; right:12px; }
       .msj { top:auto; bottom:18px; left:10px; transform:none; max-width:calc(100vw - 20px); }
+      #navigasyon-bar { top: auto; bottom: 16px; left: 10px; transform: none; width: calc(100vw - 20px); justify-content: space-between; }
       #gorunen-isletmeler { left:10px; bottom:70px; width:calc(100vw - 20px); max-width:none; max-height:30vh; }
       #gorunen-liste { max-height:calc(30vh - 55px); }
       .hesap-paneli { top:66px; right:10px; width:calc(100vw - 20px); max-width:none; }
@@ -292,7 +308,7 @@
     </form>
   </div>
 
-  <div class="arama-kapsayici">
+  <div class="arama-kapsayici" id="arama-kapsayici">
     <div class="arama-ust">
       <strong>Güvenli Yollar</strong>
       <span>İşletme keşfet</span>
@@ -305,6 +321,11 @@
     </div>
     <div id="mesafe-bilgisi"></div>
     <div class="harita-aciklama"><span><i class="durum-noktasi acik"></i>Açık</span><span><i class="durum-noktasi kapali"></i>Kapalı / belirsiz</span><small>İşletme bilgileri için noktaya gelin</small></div>
+  </div>
+
+  <div id="navigasyon-bar">
+    <div class="nav-bilgi" id="nav-bilgi"></div>
+    <button type="button" id="navigasyon-kapat" onclick="navigasyonuBitir()">Rotayı Kapat</button>
   </div>
 
   <div class="msj" id="msj">Konumunuz bulunuyor...</div>
@@ -555,7 +576,6 @@
       alert("Değerlendirmeniz kaydedildi.");
       document.getElementById("yorum-metni").value = "";
 
-      // Yeni kalkan puanlarını anında rota hesaplama önbelleğine yansıt
       await tumGuvenlikPuanlariniYukle();
       await isletmeYorumlariniYukle();
       await isletmePuanOzetiniYukle();
@@ -681,6 +701,8 @@
     let kulkonum = null;
     let gidilecek = null;
     let rotaKatmanlari = [];
+    let sonPuanliRotalar = [];
+    let navigasyonModu = false;
     let yollarListesi = [];
     let yerlerListesi = [];
     let isletmeNoktalari = [];
@@ -689,7 +711,6 @@
     let guncelBoylam = null;
     let guvenlikPuanHaritasi = {};
 
-    // Supabase'deki tüm güvenlik puanlarını önbelleğe alır
     async function tumGuvenlikPuanlariniYukle() {
       if (!supabaseClient) return;
       const { data, error } = await supabaseClient
@@ -734,7 +755,8 @@
       const liste = document.getElementById("gorunen-liste");
       if (!panel || !liste || !yerlerListesi.length) return;
       panel.style.display = "none";
-      if (!gorunenListeAcik || map.getZoom() < 16) return;
+      // Navigasyon modundayken alandaki işletmeler panelini gizli tut
+      if (navigasyonModu || !gorunenListeAcik || map.getZoom() < 16) return;
       const bounds = map.getBounds();
       const center = map.getCenter();
       const items = yerlerListesi
@@ -795,7 +817,6 @@
       return '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M12 1.8 21 5v7.2c0 6-3.8 10.7-9 13.8-5.2-3.1-9-7.8-9-13.8V5z"/></svg>';
     }
 
-    // Dükkan popup'ındaki puan özetini ve yorumları (yazan kişinin adıyla birlikte) yükler
     async function isletmePuanOzetiniYukle() {
       const alan = document.getElementById("popup-puan-ozet");
       const yorumAlan = document.getElementById("popup-son-yorumlar");
@@ -865,7 +886,6 @@
       }[karakter]));
     }
 
-    // Bir rotayı açık dükkan, ana cadde, Supabase kalkan puanı ve mesafe uzamasına göre puanlar
     function rotaGuvenlikPuaniHesapla(koordinatlar, mesafeMetre, enKisaMetre) {
       const adim = Math.max(1, Math.floor(koordinatlar.length / 40));
       const ornekNoktalar = koordinatlar.filter((_, i) => i % adim === 0);
@@ -923,25 +943,75 @@
       return { skor, acikDukkanSayisi, anaCaddeYuzde, ortKalkan };
     }
 
+    // 3 rotadan biri seçildiğinde diğer yolları ve panelleri gizleyip sadece seçilen yolu gösterir
     function rotayiSec(seciliIndeks) {
-      rotaKatmanlari.forEach((katman, i) => {
-        const aktif = (i === seciliIndeks);
-        katman.setStyle({
-          color: aktif ? (i === 0 ? "#1f8f5f" : "#2878d0") : "#7b8a9b",
-          weight: aktif ? 7 : 5,
-          opacity: aktif ? 0.95 : 0.45,
-          dashArray: aktif ? null : "8, 8"
-        });
-        if (aktif) katman.bringToFront();
-      });
+      const seciliKatman = rotaKatmanlari[seciliIndeks];
+      const seciliVeri = sonPuanliRotalar[seciliIndeks];
+      if (!seciliKatman || !seciliVeri) return;
 
-      document.querySelectorAll(".rota-kart").forEach((kart, i) => {
-        kart.classList.toggle("secili", i === seciliIndeks);
+      navigasyonModu = true;
+
+      // Diğer yolları haritadan kaldır
+      rotaKatmanlari.forEach((katman, i) => {
+        if (i !== seciliIndeks) map.removeLayer(katman);
       });
+      rotaKatmanlari = [seciliKatman];
+
+      // Seçilen yolu belirgin hale getir ve haritayı ona odakla
+      seciliKatman.setStyle({
+        color: "#1f8f5f",
+        weight: 7,
+        opacity: 0.95,
+        dashArray: null
+      });
+      seciliKatman.bringToFront();
+      map.fitBounds(seciliKatman.getBounds(), { padding: [60, 60] });
+
+      // Arama çubuğunu, işletme listesini ve üst mesajı gizle
+      document.getElementById("arama-kapsayici").style.display = "none";
+      document.getElementById("gorunen-isletmeler").style.display = "none";
+      document.getElementById("msj").style.display = "none";
+
+      // Üstte sade navigasyon özet çubuğunu göster
+      const km = (seciliVeri.rota.distance / 1000).toFixed(2);
+      const dk = Math.max(1, Math.round(seciliVeri.rota.duration / 60));
+      document.getElementById("nav-bilgi").innerHTML =
+        `🚶 ${dk} dk (${km} km) · 🛡 ${seciliVeri.analiz.skor}/100` +
+        `<small>🟢 ${seciliVeri.analiz.acikDukkanSayisi} açık dükkan · 🛣 %${seciliVeri.analiz.anaCaddeYuzde} ana cadde</small>`;
+      document.getElementById("navigasyon-bar").style.display = "flex";
     }
 
-    // Hedef seçildiğinde Valhalla'dan en fazla 3 yaya rotası alıp güvenlik puanına göre sıralar
+    // Navigasyon modundan çıkıp arama çubuğunu ve panelleri geri getirir
+    function navigasyonuBitir() {
+      navigasyonModu = false;
+
+      rotaKatmanlari.forEach(k => map.removeLayer(k));
+      rotaKatmanlari = [];
+      sonPuanliRotalar = [];
+
+      if (gidilecek) {
+        map.removeLayer(gidilecek);
+        gidilecek = null;
+      }
+
+      document.getElementById("navigasyon-bar").style.display = "none";
+      document.getElementById("arama-kapsayici").style.display = "block";
+      document.getElementById("mesafe-bilgisi").style.display = "none";
+      document.getElementById("msj").style.display = "block";
+      document.getElementById("msj").innerText = "Arama yapın veya haritadan gitmek istediğiniz yere dokunun.";
+
+      gorunenIsletmeleriGuncelle();
+    }
+
     async function hedefBelirle(lat, lng, isim = "Hedef Noktası") {
+      // Eğer zaten navigasyon modundaysak önce eski modu temizle
+      if (navigasyonModu) {
+        navigasyonModu = false;
+        document.getElementById("navigasyon-bar").style.display = "none";
+        document.getElementById("arama-kapsayici").style.display = "block";
+        document.getElementById("msj").style.display = "block";
+      }
+
       if (gidilecek) map.removeLayer(gidilecek);
       gidilecek = L.marker([lat, lng]).addTo(map).bindPopup(`<b>${isim}</b>`).openPopup();
       document.getElementById('msj').innerText = `Hedef seçildi: ${isim}`;
@@ -951,6 +1021,7 @@
 
       rotaKatmanlari.forEach(k => map.removeLayer(k));
       rotaKatmanlari = [];
+      sonPuanliRotalar = [];
 
       const mesafeKutusu = document.getElementById('mesafe-bilgisi');
       mesafeKutusu.style.display = "block";
@@ -995,6 +1066,8 @@
           return { rota: r, koordinatlar, analiz };
         }).sort((a, b) => b.analiz.skor - a.analiz.skor);
 
+        sonPuanliRotalar = puanliRotalar;
+
         const kapsayici = document.createElement("div");
         kapsayici.className = "rota-secenekleri";
         const tumSinirlar = L.latLngBounds();
@@ -1003,7 +1076,7 @@
           const cizgi = L.polyline(item.koordinatlar, {
             color: indeks === 0 ? "#1f8f5f" : "#7b8a9b",
             weight: indeks === 0 ? 7 : 5,
-            opacity: indeks === 0 ? 0.95 : 0.45,
+            opacity: indeks === 0 ? 0.95 : 0.55,
             dashArray: indeks === 0 ? null : "8, 8"
           }).addTo(map);
 
@@ -1036,11 +1109,10 @@
 
         mesafeKutusu.innerHTML = "";
         mesafeKutusu.appendChild(kapsayici);
-        rotayiSec(0);
         map.fitBounds(tumSinirlar, { padding: [50, 50] });
 
         document.getElementById('msj').innerText =
-          `${puanliRotalar.length} güvenli yaya rotası bulundu. İstediğinizi seçebilirsiniz.`;
+          `${puanliRotalar.length} güvenli yaya rotası bulundu. Gitmek istediğiniz rotaya tıklayın.`;
       } catch (hata) {
         console.error("Yaya rota hatası:", hata);
         mesafeKutusu.textContent = "Yaya rotası oluşturulamadı. Lütfen tekrar deneyin.";
@@ -1048,6 +1120,8 @@
     }
 
     map.on('click', function(e) {
+      // Navigasyon modundayken yanlışlıkla yeni hedef seçilmesini engelle
+      if (navigasyonModu) return;
       hedefBelirle(e.latlng.lat, e.latlng.lng, `Seçilen Nokta`);
     });
 
