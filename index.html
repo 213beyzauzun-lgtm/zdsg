@@ -702,6 +702,7 @@
     let gidilecek = null;
     let rotaKatmanlari = [];
     let sonPuanliRotalar = [];
+    let onizlenenRotaIndeksi = 0;
     let navigasyonModu = false;
     let yollarListesi = [];
     let yerlerListesi = [];
@@ -755,7 +756,6 @@
       const liste = document.getElementById("gorunen-liste");
       if (!panel || !liste || !yerlerListesi.length) return;
       panel.style.display = "none";
-      // Navigasyon modundayken alandaki işletmeler panelini gizli tut
       if (navigasyonModu || !gorunenListeAcik || map.getZoom() < 16) return;
       const bounds = map.getBounds();
       const center = map.getCenter();
@@ -943,21 +943,40 @@
       return { skor, acikDukkanSayisi, anaCaddeYuzde, ortKalkan };
     }
 
-    // 3 rotadan biri seçildiğinde diğer yolları ve panelleri gizleyip sadece seçilen yolu gösterir
-    function rotayiSec(seciliIndeks) {
+    // 1. AŞAMA: Rotayı sadece önizler (diğer yollar ve paneller kapanmaz)
+    function rotayiOnizle(indeks) {
+      onizlenenRotaIndeksi = indeks;
+
+      rotaKatmanlari.forEach((katman, i) => {
+        const aktif = (i === indeks);
+        katman.setStyle({
+          color: aktif ? (i === 0 ? "#1f8f5f" : "#2878d0") : "#7b8a9b",
+          weight: aktif ? 7 : 5,
+          opacity: aktif ? 0.95 : 0.45,
+          dashArray: aktif ? null : "8, 8"
+        });
+        if (aktif) katman.bringToFront();
+      });
+
+      document.querySelectorAll(".rota-kart").forEach((kart, i) => {
+        kart.classList.toggle("secili", i === indeks);
+      });
+    }
+
+    // 2. AŞAMA: "Rotayı Seç" tuşuna basınca diğer yolları ve panelleri gizleyip navigasyona geçer
+    function rotayiBaslat() {
+      const seciliIndeks = onizlenenRotaIndeksi;
       const seciliKatman = rotaKatmanlari[seciliIndeks];
       const seciliVeri = sonPuanliRotalar[seciliIndeks];
       if (!seciliKatman || !seciliVeri) return;
 
       navigasyonModu = true;
 
-      // Diğer yolları haritadan kaldır
       rotaKatmanlari.forEach((katman, i) => {
         if (i !== seciliIndeks) map.removeLayer(katman);
       });
       rotaKatmanlari = [seciliKatman];
 
-      // Seçilen yolu belirgin hale getir ve haritayı ona odakla
       seciliKatman.setStyle({
         color: "#1f8f5f",
         weight: 7,
@@ -967,12 +986,10 @@
       seciliKatman.bringToFront();
       map.fitBounds(seciliKatman.getBounds(), { padding: [60, 60] });
 
-      // Arama çubuğunu, işletme listesini ve üst mesajı gizle
       document.getElementById("arama-kapsayici").style.display = "none";
       document.getElementById("gorunen-isletmeler").style.display = "none";
       document.getElementById("msj").style.display = "none";
 
-      // Üstte sade navigasyon özet çubuğunu göster
       const km = (seciliVeri.rota.distance / 1000).toFixed(2);
       const dk = Math.max(1, Math.round(seciliVeri.rota.duration / 60));
       document.getElementById("nav-bilgi").innerHTML =
@@ -1004,7 +1021,6 @@
     }
 
     async function hedefBelirle(lat, lng, isim = "Hedef Noktası") {
-      // Eğer zaten navigasyon modundaysak önce eski modu temizle
       if (navigasyonModu) {
         navigasyonModu = false;
         document.getElementById("navigasyon-bar").style.display = "none";
@@ -1076,13 +1092,13 @@
           const cizgi = L.polyline(item.koordinatlar, {
             color: indeks === 0 ? "#1f8f5f" : "#7b8a9b",
             weight: indeks === 0 ? 7 : 5,
-            opacity: indeks === 0 ? 0.95 : 0.55,
+            opacity: indeks === 0 ? 0.95 : 0.45,
             dashArray: indeks === 0 ? null : "8, 8"
           }).addTo(map);
 
           cizgi.on("click", (e) => {
             L.DomEvent.stopPropagation(e);
-            rotayiSec(indeks);
+            rotayiOnizle(indeks);
           });
 
           rotaKatmanlari.push(cizgi);
@@ -1103,16 +1119,26 @@
               🚶 ${dk} dk (${km} km) · 🟢 ${item.analiz.acikDukkanSayisi} açık · 🛣 %${item.analiz.anaCaddeYuzde} ana cadde${kalkanMetni}
             </div>
           `;
-          kart.onclick = () => rotayiSec(indeks);
+          kart.onclick = () => rotayiOnizle(indeks);
           kapsayici.appendChild(kart);
         });
 
+        // Önizlenen rotayı kesinleştirmek için "Rotayı Seç" butonu
+        const secBtn = document.createElement("button");
+        secBtn.type = "button";
+        secBtn.className = "btn-rota";
+        secBtn.style.background = "#1f8f5f";
+        secBtn.textContent = "Rotayı Seç";
+        secBtn.onclick = () => rotayiBaslat();
+        kapsayici.appendChild(secBtn);
+
         mesafeKutusu.innerHTML = "";
         mesafeKutusu.appendChild(kapsayici);
+        rotayiOnizle(0);
         map.fitBounds(tumSinirlar, { padding: [50, 50] });
 
         document.getElementById('msj').innerText =
-          `${puanliRotalar.length} güvenli yaya rotası bulundu. Gitmek istediğiniz rotaya tıklayın.`;
+          `${puanliRotalar.length} rota bulundu. İnceleyip "Rotayı Seç" tuşuna basın.`;
       } catch (hata) {
         console.error("Yaya rota hatası:", hata);
         mesafeKutusu.textContent = "Yaya rotası oluşturulamadı. Lütfen tekrar deneyin.";
@@ -1120,7 +1146,6 @@
     }
 
     map.on('click', function(e) {
-      // Navigasyon modundayken yanlışlıkla yeni hedef seçilmesini engelle
       if (navigasyonModu) return;
       hedefBelirle(e.latlng.lat, e.latlng.lng, `Seçilen Nokta`);
     });
