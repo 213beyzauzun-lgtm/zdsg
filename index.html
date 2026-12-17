@@ -175,7 +175,6 @@
       100% { transform: scale(1.8); opacity: 0; }
     }
 
-    /* Sağ Alt Harita Aksiyon Butonları (SOS, Konumuma Odaklan, Gece Modu) */
     #sos-btn {
       position: absolute; right: 10px; bottom: 92px; z-index: 1200;
       width: 50px; height: 50px; border-radius: 50%;
@@ -282,6 +281,12 @@
     .yildiz-secimi button { border:0; background:transparent; color:#c7ced8; font-size:25px; padding:1px 3px; cursor:pointer; }
     .yildiz-secimi button.secili { color:#f4b400; }
     .yorum-karti { border:1px solid #edf0f4; border-radius:10px; padding:11px; margin:9px 0; background:#fcfdff; }
+    .yorum-ust { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+    .yorum-sil-btn {
+      border:0; background:#fee2e2; color:#b91c1c; border-radius:7px;
+      padding:4px 8px; font-size:11px; font-weight:650; cursor:pointer; flex-shrink:0;
+    }
+    .yorum-sil-btn:hover { background:#fecaca; }
     .yorum-yazar { font-weight:700; font-size:13px; color:#253247; margin-bottom:4px; }
     .yorum-meta { color:#778397; font-size:12px; }
     .modal-arka { display:none; position:absolute; inset:0; z-index:1500; background:rgba(20,32,48,.32); }
@@ -290,7 +295,6 @@
     .modal-ust h3 { margin:0; font-size:18px; }
     .yildiz-ozet { color:#a66d00; font-weight:700; font-size:13px; }
 
-    /* GECE MODU (DARK MODE - API gerektirmez, OSM uzerinde CSS filtresiyle calisir) */
     body.gece-modu { --ink:#e5ecf6; --muted:#97a6bc; --line:#2a3548; --surface:#151d2a; --soft:#1d2738; color:var(--ink); }
     body.gece-modu #map, body.gece-modu .leaflet-container { background:#0e1520; }
     body.gece-modu .leaflet-tile-pane { filter:invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(85%); }
@@ -346,6 +350,8 @@
     body.gece-modu .yorum-karti,
     body.gece-modu .popup-puan,
     body.gece-modu .sos-kisi-kutu { background:#1c2636; border-color:#2c3a4f; color:#e5ecf6; }
+    body.gece-modu .yorum-sil-btn { background:#3b181d; color:#fca5a5; }
+    body.gece-modu .yorum-sil-btn:hover { background:#4f1d24; }
     body.gece-modu .rota-kart:hover { background:#233248; border-color:#4b96eb; }
     body.gece-modu .rota-kart.secili { background:#153629; border-color:#22c55e; }
     body.gece-modu .sos-duzenle-btn { background:#1e3452; color:#7cc0ff; }
@@ -1016,6 +1022,40 @@
       document.getElementById("yorum-modal-arka").style.display = "none";
     }
 
+    async function yorumSil(yorumId) {
+      if (!supabaseClient || !aktifKullanici) {
+        return alert("Yorum silmek için önce giriş yapmalısınız.");
+      }
+      if (!yorumId) return;
+      if (!confirm("Bu değerlendirmeyi silmek istediğinize emin misiniz?")) return;
+
+      const { error } = await supabaseClient
+        .from("isletme_yorumlari")
+        .delete()
+        .eq("id", yorumId)
+        .eq("user_id", aktifKullanici.id);
+
+      if (error) {
+        alert("Yorum silinemedi: " + error.message);
+        console.error("Yorum silme hatası:", error.message);
+        return;
+      }
+
+      alert("Değerlendirmeniz silindi.");
+      await tumGuvenlikPuanlariniYukle();
+
+      const yorumModalAcik = document.getElementById("yorum-modal-arka")?.style.display === "block";
+      if (yorumModalAcik && secilenYorumMekani) {
+        await isletmeYorumlariniYukle();
+        await isletmePuanOzetiniYukle();
+      }
+
+      const yorumlarPanelAcik = document.getElementById("yorumlar-paneli")?.style.display === "block";
+      if (yorumlarPanelAcik) {
+        await kullaniciYorumlariniYukle();
+      }
+    }
+
     async function isletmeYorumlariniYukle() {
       if (!supabaseClient || !secilenYorumMekani) {
         document.getElementById("yorum-liste").textContent = "Yorumları görmek için bağlantı kurulmalıdır.";
@@ -1024,7 +1064,7 @@
       const yolMu = secilenYorumMekani._tur === "yol";
       const id = mekanKimligi(secilenYorumMekani);
       const { data, error } = await supabaseClient.from("isletme_yorumlari")
-        .select("id, place_name, user_name, rating, safety_rating, comment, created_at")
+        .select("id, place_name, user_id, user_name, rating, safety_rating, comment, created_at")
         .eq("place_id", id).order("created_at", { ascending: false }).limit(30);
       if (error) {
         document.getElementById("yorum-liste").textContent =
@@ -1047,9 +1087,23 @@
         const kart = document.createElement("article");
         kart.className = "yorum-karti";
         const tarih = new Date(y.created_at).toLocaleDateString("tr-TR");
+
+        const ust = document.createElement("div");
+        ust.className = "yorum-ust";
         const yazar = document.createElement("div");
         yazar.className = "yorum-yazar";
         yazar.textContent = y.user_name || "Kullanıcı";
+        ust.appendChild(yazar);
+
+        if (aktifKullanici && y.user_id === aktifKullanici.id) {
+          const silBtn = document.createElement("button");
+          silBtn.type = "button";
+          silBtn.className = "yorum-sil-btn";
+          silBtn.textContent = "Sil";
+          silBtn.onclick = () => yorumSil(y.id);
+          ust.appendChild(silBtn);
+        }
+
         const baslik = document.createElement("div");
         baslik.className = "yildiz-ozet";
         if (yolMu) {
@@ -1063,7 +1117,7 @@
         const meta = document.createElement("div");
         meta.className = "yorum-meta";
         meta.textContent = tarih;
-        kart.append(yazar, baslik, yorum, meta);
+        kart.append(ust, baslik, yorum, meta);
         liste.appendChild(kart);
       });
     }
@@ -1118,7 +1172,7 @@
         return;
       }
       const { data, error } = await supabaseClient.from("isletme_yorumlari")
-        .select("place_id, place_name, rating, safety_rating, comment, created_at")
+        .select("id, place_id, place_name, rating, safety_rating, comment, created_at")
         .eq("user_id", aktifKullanici.id).order("created_at", { ascending: false }).limit(50);
       if (error) {
         alan.textContent = "Yorumlar yüklenemedi. Supabase tablo ve RLS ayarlarını kontrol edin.";
@@ -1131,8 +1185,18 @@
         const yolMu = String(y.place_id || "").startsWith("yol_");
         const kart = document.createElement("article");
         kart.className = "yorum-karti";
+
+        const ust = document.createElement("div");
+        ust.className = "yorum-ust";
         const baslik = document.createElement("strong");
         baslik.textContent = yolMu ? `🛣 ${y.place_name}` : y.place_name;
+        const silBtn = document.createElement("button");
+        silBtn.type = "button";
+        silBtn.className = "yorum-sil-btn";
+        silBtn.textContent = "Sil";
+        silBtn.onclick = () => yorumSil(y.id);
+        ust.append(baslik, silBtn);
+
         const puan = document.createElement("div");
         puan.className = "yildiz-ozet";
         if (yolMu) {
@@ -1146,7 +1210,7 @@
         const tarih = document.createElement("div");
         tarih.className = "yorum-meta";
         tarih.textContent = new Date(y.created_at).toLocaleDateString("tr-TR");
-        kart.append(baslik, puan, yorum, tarih);
+        kart.append(ust, puan, yorum, tarih);
         alan.appendChild(kart);
       });
     }
@@ -1229,7 +1293,6 @@
     map.createPane('yollarKatmani');
     map.getPane('yollarKatmani').style.zIndex = 350;
 
-    // Tüm harita değişkenleri tema fonksiyonundan önce tanımlanır
     let kulkonum = null;
     let gidilecek = null;
     let aktifHedefBilgisi = null;
