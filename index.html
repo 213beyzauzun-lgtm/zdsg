@@ -79,7 +79,6 @@
       font-size:13px; font-weight:600; text-align:center; color:var(--ink); max-width:calc(100vw - 30px);
     }
 
-    /* Rota seçilince üstte çıkan sade navigasyon çubuğu */
     #navigasyon-bar {
       display: none; position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
       z-index: 1100; background: rgba(255,255,255,.97); border: 1px solid var(--line);
@@ -137,7 +136,6 @@
       display: none; text-align: center; padding-top: 10px; border-top: 1px dashed #ccc;
     }
 
-    /* 3 Güvenli Rota Seçim Kartları */
     .rota-secenekleri { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; text-align: left; }
     .rota-kart {
       border: 1px solid #dfe5ec; border-radius: 10px; padding: 8px 10px;
@@ -149,10 +147,7 @@
     .rota-kart-ust { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 3px; }
     .rota-kart-detay { font-size: 11px; color: #5b687a; font-weight: 500; }
 
-    /* Canlı mavi navigasyon noktası ve nabız halkası */
-    .nav-konum-kapsayici {
-      position: relative; width: 22px; height: 22px;
-    }
+    .nav-konum-kapsayici { position: relative; width: 22px; height: 22px; }
     .nav-konum-halka {
       position: absolute; inset: -10px; border-radius: 50%;
       background: rgba(40, 120, 208, 0.28);
@@ -339,7 +334,7 @@
       <button type="button" class="arama-temizle" id="arama-temizle">Temizle</button>
     </div>
     <div id="mesafe-bilgisi"></div>
-    <div class="harita-aciklama"><span><i class="durum-noktasi acik"></i>Açık</span><span><i class="durum-noktasi kapali"></i>Kapalı / belirsiz</span><small>İşletme bilgileri için noktaya gelin</small></div>
+    <div class="harita-aciklama"><span><i class="durum-noktasi acik"></i>Açık</span><span><i class="durum-noktasi kapali"></i>Kapalı / belirsiz</span><small>Puanlamak için işletmelere veya sokak/caddelere dokunun</small></div>
   </div>
 
   <div id="navigasyon-bar">
@@ -367,8 +362,10 @@
       <p id="yorum-mekan-adi" class="yorum-meta"></p>
       <div id="yorum-liste">Yorumlar yükleniyor...</div>
       <div id="yorum-yaz-alani">
-        <label>İşletme memnuniyeti</label>
-        <div class="yildiz-secimi" id="isletme-yildizlari" aria-label="İşletme puanı"></div>
+        <div id="isletme-puan-alani">
+          <label>İşletme memnuniyeti</label>
+          <div class="yildiz-secimi" id="isletme-yildizlari" aria-label="İşletme puanı"></div>
+        </div>
         <label>Güvenlik değerlendirmesi · 5 kalkan</label>
         <div class="kalkan-secimi" id="guvenlik-yildizlari" aria-label="Güvenlik puanı"></div>
         <label>Yorumunuz</label>
@@ -485,6 +482,24 @@
     let seciliIsletmePuani = 0;
     let seciliGuvenlikPuani = 0;
     let secilenYorumMekani = null;
+    let sonTiklananYolKonum = null;
+
+    function yolKimligi(yol) {
+      const hamIsim = String((yol && yol.isim) || "").trim();
+      const kucuk = hamIsim.toLocaleLowerCase("tr-TR");
+      const isimsizMi = !hamIsim || kucuk === "isimsiz" || kucuk === "isimsiz sokak" || kucuk === "isimsiz yol" || kucuk === "belirtilmemiş";
+      if (!isimsizMi) {
+        return "yol_" + kucuk.replace(/\s+/g, "_").slice(0, 100);
+      }
+      if (yol && (yol.osm_id || yol.id)) return "yol_" + String(yol.osm_id || yol.id);
+      const ilk = (yol && yol.koordinatlar && yol.koordinatlar[0]) || [0, 0];
+      return `yol_nokta_${Number(ilk[0]).toFixed(5)}_${Number(ilk[1]).toFixed(5)}`;
+    }
+
+    function mekanKimligi(yer) {
+      if (yer && yer._tur === "yol") return yolKimligi(yer);
+      return String(yer.osm_id || yer.id || (Number(yer.lat).toFixed(6) + "_" + Number(yer.lon).toFixed(6)));
+    }
 
     function yildizlariOlustur(kapsayiciId, tur) {
       const kapsayici = document.getElementById(kapsayiciId);
@@ -506,8 +521,20 @@
 
     async function yorumPaneliniAc() {
       if (!secilenYorumMekani) return;
+      const yolMu = secilenYorumMekani._tur === "yol";
+
       document.getElementById("yorum-modal-arka").style.display = "block";
-      document.getElementById("yorum-mekan-adi").textContent = secilenYorumMekani.isim || "İşletme";
+      document.getElementById("yorum-modal-baslik").textContent = yolMu
+        ? "Sokak / Cadde güvenlik değerlendirmesi"
+        : "İşletme değerlendirmesi";
+      document.getElementById("yorum-mekan-adi").textContent = yolMu
+        ? `🛣 ${secilenYorumMekani.isim || "İsimsiz Yol"} (${secilenYorumMekani.tur || "Sokak"})`
+        : (secilenYorumMekani.isim || "İşletme");
+      document.getElementById("isletme-puan-alani").style.display = yolMu ? "none" : "block";
+      document.getElementById("yorum-metni").placeholder = yolMu
+        ? "Bu sokak/caddenin aydınlatması, yaya yoğunluğu ve güvenliği hakkındaki gözlemlerinizi yazın (10-1000 karakter)."
+        : "Deneyiminizi ve çevreyle ilgili gözlemlerinizi yazın (10-1000 karakter).";
+
       document.getElementById("yorum-liste").textContent = "Yorumlar yükleniyor...";
       document.getElementById("yorum-metni").value = "";
       seciliIsletmePuani = 0; seciliGuvenlikPuani = 0;
@@ -520,15 +547,12 @@
       document.getElementById("yorum-modal-arka").style.display = "none";
     }
 
-    function mekanKimligi(yer) {
-      return String(yer.osm_id || yer.id || (Number(yer.lat).toFixed(6) + "_" + Number(yer.lon).toFixed(6)));
-    }
-
     async function isletmeYorumlariniYukle() {
       if (!supabaseClient || !secilenYorumMekani) {
         document.getElementById("yorum-liste").textContent = "Yorumları görmek için bağlantı kurulmalıdır.";
         return;
       }
+      const yolMu = secilenYorumMekani._tur === "yol";
       const id = mekanKimligi(secilenYorumMekani);
       const { data, error } = await supabaseClient.from("isletme_yorumlari")
         .select("id, place_name, user_name, rating, safety_rating, comment, created_at")
@@ -540,12 +564,16 @@
         return;
       }
       if (!data.length) {
-        document.getElementById("yorum-liste").textContent = "Bu işletme için henüz değerlendirme yok. İlk yorumu siz yapabilirsiniz.";
+        document.getElementById("yorum-liste").textContent = yolMu
+          ? "Bu sokak/cadde için henüz güvenlik değerlendirmesi yok. İlk yorumu siz yapabilirsiniz."
+          : "Bu işletme için henüz değerlendirme yok. İlk yorumu siz yapabilirsiniz.";
         return;
       }
       const ort = (alan) => (data.reduce((top, y) => top + Number(y[alan]), 0) / data.length).toFixed(1);
       const liste = document.getElementById("yorum-liste");
-      liste.innerHTML = `<p class="yildiz-ozet">★ ${ort("rating")} işletme · 🛡 ${ort("safety_rating")} güvenlik · ${data.length} değerlendirme</p>`;
+      liste.innerHTML = yolMu
+        ? `<p class="yildiz-ozet" style="color:#23845a">🛡 ${ort("safety_rating")}/5 sokak güvenliği · ${data.length} değerlendirme</p>`
+        : `<p class="yildiz-ozet">★ ${ort("rating")} işletme · 🛡 ${ort("safety_rating")} güvenlik · ${data.length} değerlendirme</p>`;
       data.forEach(y => {
         const kart = document.createElement("article");
         kart.className = "yorum-karti";
@@ -555,7 +583,12 @@
         yazar.textContent = y.user_name || "Kullanıcı";
         const baslik = document.createElement("div");
         baslik.className = "yildiz-ozet";
-        baslik.textContent = `★ ${y.rating}/5 işletme  ·  🛡 ${y.safety_rating}/5 güvenlik`;
+        if (yolMu) {
+          baslik.style.color = "#23845a";
+          baslik.textContent = `🛡 ${y.safety_rating}/5 güvenlik`;
+        } else {
+          baslik.textContent = `★ ${y.rating}/5 işletme  ·  🛡 ${y.safety_rating}/5 güvenlik`;
+        }
         const yorum = document.createElement("p");
         yorum.textContent = y.comment;
         const meta = document.createElement("div");
@@ -572,17 +605,26 @@
         return;
       }
       if (!secilenYorumMekani) return;
+      const yolMu = secilenYorumMekani._tur === "yol";
       const comment = document.getElementById("yorum-metni").value.trim();
-      if (seciliIsletmePuani < 1 || seciliGuvenlikPuani < 1)
-        return alert("Lütfen işletme ve güvenlik için ayrı ayrı 1-5 puan seçin.");
+
+      if (yolMu) {
+        if (seciliGuvenlikPuani < 1)
+          return alert("Lütfen bu sokak/cadde için 1-5 arası güvenlik kalkanı seçin.");
+      } else {
+        if (seciliIsletmePuani < 1 || seciliGuvenlikPuani < 1)
+          return alert("Lütfen işletme ve güvenlik için ayrı ayrı 1-5 puan seçin.");
+      }
+
       if (comment.length < 10 || comment.length > 1000)
         return alert("Yorumunuz 10 ile 1000 karakter arasında olmalıdır.");
+
       const payload = {
         place_id: mekanKimligi(secilenYorumMekani),
-        place_name: String(secilenYorumMekani.isim || "İşletme").slice(0, 160),
+        place_name: String(secilenYorumMekani.isim || (yolMu ? "İsimsiz Sokak" : "İşletme")).slice(0, 160),
         user_id: aktifKullanici.id,
         user_name: kullaniciGorunenAdi(aktifKullanici).slice(0, 100),
-        rating: seciliIsletmePuani,
+        rating: yolMu ? seciliGuvenlikPuani : seciliIsletmePuani,
         safety_rating: seciliGuvenlikPuani,
         comment
       };
@@ -607,7 +649,7 @@
         return;
       }
       const { data, error } = await supabaseClient.from("isletme_yorumlari")
-        .select("place_name, rating, safety_rating, comment, created_at")
+        .select("place_id, place_name, rating, safety_rating, comment, created_at")
         .eq("user_id", aktifKullanici.id).order("created_at", { ascending: false }).limit(50);
       if (error) {
         alan.textContent = "Yorumlar yüklenemedi. Supabase tablo ve RLS ayarlarını kontrol edin.";
@@ -617,13 +659,19 @@
       alan.innerHTML = "";
       if (!data.length) { alan.textContent = "Henüz yorum yapmadınız."; return; }
       data.forEach(y => {
+        const yolMu = String(y.place_id || "").startsWith("yol_");
         const kart = document.createElement("article");
         kart.className = "yorum-karti";
         const baslik = document.createElement("strong");
-        baslik.textContent = y.place_name;
+        baslik.textContent = yolMu ? `🛣 ${y.place_name}` : y.place_name;
         const puan = document.createElement("div");
         puan.className = "yildiz-ozet";
-        puan.textContent = `★ ${y.rating}/5 işletme · 🛡 ${y.safety_rating}/5 güvenlik`;
+        if (yolMu) {
+          puan.style.color = "#23845a";
+          puan.textContent = `🛡 ${y.safety_rating}/5 sokak güvenliği`;
+        } else {
+          puan.textContent = `★ ${y.rating}/5 işletme · 🛡 ${y.safety_rating}/5 güvenlik`;
+        }
         const yorum = document.createElement("p");
         yorum.textContent = y.comment;
         const tarih = document.createElement("div");
@@ -696,7 +744,6 @@
     } else {
       hesapArayuzunuGuncelle(null);
     }
-
     // HARİTA KURULUMU
     const map = L.map('map', { zoomControl: false }).setView([37.7500, 29.0950], 14);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -725,12 +772,27 @@
     let navigasyonModu = false;
     let aktifRotaKoordinatlari = [];
     let yollarListesi = [];
+    let yolCizgileri = [];
     let yerlerListesi = [];
     let isletmeNoktalari = [];
     let isletmeIsimEtiketleri = [];
     let guncelEnlem = null;
     let guncelBoylam = null;
     let guvenlikPuanHaritasi = {};
+
+    function yolTooltipMetni(yol) {
+      const puan = guvenlikPuanHaritasi[yolKimligi(yol)];
+      const puanSatiri = Number.isFinite(puan)
+        ? `<br><span class="kalkan-ozet">🛡 ${puan.toFixed(1)}/5 güvenlik</span>`
+        : `<br><span style="color:#8792a2">Puanlamak için dokunun</span>`;
+      return `<div><strong>${htmlGuvenli(yol.isim || "İsimsiz Sokak")}</strong><br><span style="color:#6b7788">${htmlGuvenli(yol.tur || "Sokak")}</span>${puanSatiri}</div>`;
+    }
+
+    function yolTooltipGuncelle() {
+      yolCizgileri.forEach(({ cizgi, yol }) => {
+        cizgi.setTooltipContent(yolTooltipMetni(yol));
+      });
+    }
 
     async function tumGuvenlikPuanlariniYukle() {
       if (!supabaseClient) return;
@@ -750,6 +812,8 @@
       Object.keys(toplamlar).forEach(id => {
         guvenlikPuanHaritasi[id] = toplamlar[id].top / toplamlar[id].adet;
       });
+
+      yolTooltipGuncelle();
     }
     tumGuvenlikPuanlariniYukle();
 
@@ -764,6 +828,42 @@
         Math.sin(dLon / 2) * Math.sin(dLon / 2);
       const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
       return R * c;
+    }
+
+    // Bir noktanın bir sokak/cadde çizgisine belirli mesafe içinde olup olmadığını hesaplar
+    function noktaYolaYakinMi(pt, koordinatlar, maxKm) {
+      if (!koordinatlar || !koordinatlar.length) return false;
+      const [pLat, pLon] = pt;
+      const cosLat = Math.cos(pLat * Math.PI / 180);
+      const latTol = maxKm / 111;
+      const lonTol = maxKm / (111 * Math.max(0.2, cosLat));
+
+      if (koordinatlar.length === 1) {
+        return mesafeHesapla(pLat, pLon, koordinatlar[0][0], koordinatlar[0][1]) <= maxKm;
+      }
+
+      for (let i = 0; i < koordinatlar.length - 1; i++) {
+        const [aLat, aLon] = koordinatlar[i];
+        const [bLat, bLon] = koordinatlar[i + 1];
+
+        if (pLat < Math.min(aLat, bLat) - latTol || pLat > Math.max(aLat, bLat) + latTol) continue;
+        if (pLon < Math.min(aLon, bLon) - lonTol || pLon > Math.max(aLon, bLon) + lonTol) continue;
+
+        const dx = bLat - aLat;
+        const dy = (bLon - aLon) * cosLat;
+        const uzunlukKare = dx * dx + dy * dy;
+
+        let t = 0;
+        if (uzunlukKare > 0) {
+          t = ((pLat - aLat) * dx + (pLon - aLon) * cosLat * dy) / uzunlukKare;
+          t = Math.max(0, Math.min(1, t));
+        }
+
+        const projLat = aLat + t * dx;
+        const projLon = aLon + t * (bLon - aLon);
+        if (mesafeHesapla(pLat, pLon, projLat, projLon) <= maxKm) return true;
+      }
+      return false;
     }
 
     function yurumeTahminiDakika(km) {
@@ -969,13 +1069,14 @@
         alan.textContent = "Puanları görmek için Supabase bağlantısı gerekli.";
         return;
       }
+      const yolMu = secilenYorumMekani._tur === "yol";
       const { data, error } = await supabaseClient.from("isletme_yorumlari")
         .select("user_name, rating, safety_rating, comment, created_at")
         .eq("place_id", mekanKimligi(secilenYorumMekani))
         .order("created_at", { ascending: false }).limit(5000);
       if (error) {
         alan.textContent = "Değerlendirmeler şu anda yüklenemedi.";
-        console.error("İşletme puan özeti:", error.message);
+        console.error("Puan özeti:", error.message);
         return;
       }
       if (!data.length) {
@@ -984,7 +1085,9 @@
         return;
       }
       const avg = key => (data.reduce((sum, row) => sum + Number(row[key]), 0) / data.length).toFixed(1);
-      alan.innerHTML = `<span>★ ${avg("rating")}/5 işletme</span><br><span class="kalkan-ozet">🛡 ${avg("safety_rating")}/5 güvenlik</span><br><small>${data.length} toplam değerlendirme</small>`;
+      alan.innerHTML = yolMu
+        ? `<span class="kalkan-ozet">🛡 ${avg("safety_rating")}/5 güvenlik</span><br><small>${data.length} toplam değerlendirme</small>`
+        : `<span>★ ${avg("rating")}/5 işletme</span><br><span class="kalkan-ozet">🛡 ${avg("safety_rating")}/5 güvenlik</span><br><small>${data.length} toplam değerlendirme</small>`;
       if (yorumAlan) {
         yorumAlan.innerHTML = "";
         data.slice(0, 3).forEach(row => {
@@ -995,7 +1098,9 @@
           const txt = document.createElement("span");
           txt.textContent = row.comment;
           const meta = document.createElement("small");
-          meta.textContent = `★ ${row.rating}/5 · 🛡 ${row.safety_rating}/5 · ${new Date(row.created_at).toLocaleDateString("tr-TR")}`;
+          meta.textContent = yolMu
+            ? `🛡 ${row.safety_rating}/5 güvenlik · ${new Date(row.created_at).toLocaleDateString("tr-TR")}`
+            : `★ ${row.rating}/5 · 🛡 ${row.safety_rating}/5 · ${new Date(row.created_at).toLocaleDateString("tr-TR")}`;
           item.append(yazar, txt, meta);
           yorumAlan.appendChild(item);
         });
@@ -1060,13 +1165,28 @@
       });
 
       const anaCaddeler = yollarListesi.filter(y => y.tur === "Ana Cadde");
+      const puanliYollar = yollarListesi.filter(y => Number.isFinite(guvenlikPuanHaritasi[yolKimligi(y)]));
+
       let anaCaddeNoktaSayisi = 0;
+      let yolKalkanToplam = 0;
+      let yolKalkanAdet = 0;
 
       ornekNoktalar.forEach(pt => {
-        const anaCaddedeMi = anaCaddeler.some(cadde =>
-          cadde.koordinatlar.some(c => mesafeHesapla(pt[0], pt[1], c[0], c[1]) <= 0.035)
-        );
+        const anaCaddedeMi = anaCaddeler.some(cadde => noktaYolaYakinMi(pt, cadde.koordinatlar, 0.035));
         if (anaCaddedeMi) anaCaddeNoktaSayisi++;
+
+        let noktaYolTop = 0;
+        let noktaYolSay = 0;
+        puanliYollar.forEach(yol => {
+          if (noktaYolaYakinMi(pt, yol.koordinatlar, 0.035)) {
+            noktaYolTop += guvenlikPuanHaritasi[yolKimligi(yol)];
+            noktaYolSay++;
+          }
+        });
+        if (noktaYolSay > 0) {
+          yolKalkanToplam += (noktaYolTop / noktaYolSay);
+          yolKalkanAdet++;
+        }
       });
 
       const anaCaddeYuzde = ornekNoktalar.length
@@ -1079,12 +1199,21 @@
       const anaCaddePuani = (anaCaddeYuzde / 100) * 35;
       const ortKalkan = kalkanAdet ? (kalkanToplam / kalkanAdet) : null;
       const yorumPuani = ortKalkan ? (ortKalkan - 2.5) * 8 : 0;
+
+      // Sokak ve cadde güvenlik puanının rota skoruna doğrudan etkisi (-30 ile +30 arası)
+      const ortYolKalkan = yolKalkanAdet ? (yolKalkanToplam / yolKalkanAdet) : null;
+      let yolYorumPuani = 0;
+      if (ortYolKalkan !== null) {
+        const kapsamaOrani = Math.min(1, Math.max(0.2, yolKalkanAdet / Math.max(1, ornekNoktalar.length * 0.2)));
+        yolYorumPuani = (ortYolKalkan - 3.0) * 15 * kapsamaOrani;
+      }
+
       const mesafeCezasi = uzamaOrani * 60;
 
-      const hamSkor = 30 + dukkanPuani + anaCaddePuani + yorumPuani - mesafeCezasi;
+      const hamSkor = 30 + dukkanPuani + anaCaddePuani + yorumPuani + yolYorumPuani - mesafeCezasi;
       const skor = Math.max(1, Math.min(100, Math.round(hamSkor)));
 
-      return { skor, acikDukkanSayisi, anaCaddeYuzde, ortKalkan };
+      return { skor, acikDukkanSayisi, anaCaddeYuzde, ortKalkan, ortYolKalkan };
     }
 
     // 1. AŞAMA: Rotayı sadece önizler (diğer yollar ve paneller kapanmaz)
@@ -1141,7 +1270,6 @@
         }
       }
 
-      // Kullanıcı rotadan 50 metreden fazla sapmadıysa gerideki izi temizle
       if (enKucukMesafe <= 0.05) {
         const kalanRota = [enYakinNokta, ...aktifRotaKoordinatlari.slice(enYakinIndeks + 1)];
         rotaKatmanlari[0].setLatLngs(kalanRota);
@@ -1183,9 +1311,12 @@
 
       const km = (seciliVeri.rota.distance / 1000).toFixed(2);
       const dk = Math.max(1, Math.round(seciliVeri.rota.duration / 60));
+      const yolPuanMetni = seciliVeri.analiz.ortYolKalkan
+        ? ` · 🛡 Sokak ${seciliVeri.analiz.ortYolKalkan.toFixed(1)}`
+        : "";
       document.getElementById("nav-bilgi").innerHTML =
         `🚶 ${dk} dk (${km} km) · 🛡 ${seciliVeri.analiz.skor}/100` +
-        `<small>🟢 ${seciliVeri.analiz.acikDukkanSayisi} açık dükkan · 🛣 %${seciliVeri.analiz.anaCaddeYuzde} ana cadde</small>`;
+        `<small>🟢 ${seciliVeri.analiz.acikDukkanSayisi} açık · 🛣 %${seciliVeri.analiz.anaCaddeYuzde} ana cadde${yolPuanMetni}</small>`;
       document.getElementById("navigasyon-bar").style.display = "flex";
     }
 
@@ -1210,6 +1341,13 @@
       document.getElementById("msj").innerText = "Arama yapın veya haritadan gitmek istediğiniz yere dokunun.";
 
       gorunenIsletmeleriGuncelle();
+    }
+
+    function tiklananYoluHedefSec() {
+      if (!sonTiklananYolKonum) return;
+      const ad = (window.acikYorumMekani && window.acikYorumMekani.isim) || "Seçilen Sokak";
+      map.closePopup();
+      hedefBelirle(sonTiklananYolKonum.lat, sonTiklananYolKonum.lng, ad);
     }
 
     async function hedefBelirle(lat, lng, isim = "Hedef Noktası") {
@@ -1300,7 +1438,8 @@
 
           const km = (item.rota.distance / 1000).toFixed(2);
           const dk = Math.max(1, Math.round(item.rota.duration / 60));
-          const kalkanMetni = item.analiz.ortKalkan ? ` · 🛡 ${item.analiz.ortKalkan.toFixed(1)}` : "";
+          const yolKalkanMetni = item.analiz.ortYolKalkan ? ` · 🛡 Sokak ${item.analiz.ortYolKalkan.toFixed(1)}` : "";
+          const kalkanMetni = item.analiz.ortKalkan ? ` · 🏪 ${item.analiz.ortKalkan.toFixed(1)}` : "";
 
           const kart = document.createElement("div");
           kart.className = "rota-kart" + (indeks === 0 ? " secili" : "");
@@ -1310,7 +1449,7 @@
               <span>${item.analiz.skor}/100</span>
             </div>
             <div class="rota-kart-detay">
-              🚶 ${dk} dk (${km} km) · 🟢 ${item.analiz.acikDukkanSayisi} açık · 🛣 %${item.analiz.anaCaddeYuzde} ana cadde${kalkanMetni}
+              🚶 ${dk} dk (${km} km) · 🟢 ${item.analiz.acikDukkanSayisi} açık · 🛣 %${item.analiz.anaCaddeYuzde} ana cadde${yolKalkanMetni}${kalkanMetni}
             </div>
           `;
           kart.onclick = () => rotayiOnizle(indeks);
@@ -1351,15 +1490,48 @@
       .then(yolListesi => {
         yollarListesi = yolListesi;
         yolListesi.forEach(yol => {
+          yol._tur = "yol";
           const anaCaddeMi = (yol.tur === "Ana Cadde");
           const cizgi = L.polyline(yol.koordinatlar, {
             pane: 'yollarKatmani',
             color: anaCaddeMi ? '#ff7800' : '#888888',
-            weight: anaCaddeMi ? 5 : 2,
-            opacity: anaCaddeMi ? 0.8 : 0.5
+            weight: anaCaddeMi ? 6 : 4,
+            opacity: anaCaddeMi ? 0.8 : 0.55
           }).addTo(map);
-          cizgi.bindPopup(`<b>${yol.isim}</b><br><span style="color:#666;">Tür: ${yol.tur}</span>`);
+
+          const yolPopupIcerigi = `
+            <div class="popup-isletme">
+              <h3>🛣 ${htmlGuvenli(yol.isim || "İsimsiz Sokak")}</h3>
+              <div class="popup-kategori">${htmlGuvenli(yol.tur || "Sokak")}</div>
+              <div class="popup-puan"><strong>Sokak / Cadde güvenlik puanı</strong><span id="popup-puan-ozet">Puanlar yükleniyor...</span></div>
+              <strong style="font-size:12px">Son yorumlar</strong>
+              <div class="popup-yorumlar" id="popup-son-yorumlar">Yorumlar yükleniyor...</div>
+              <button class="btn-rota" onclick="tiklananYoluHedefSec()">Bu Noktayı Hedef Seç</button>
+              <button class="btn-rota" style="background:#25845c" onclick="secilenYorumMekani = window.acikYorumMekani; yorumPaneliniAc()">Sokağı Puanla ve Yorum Yap</button>
+            </div>`;
+
+          cizgi.bindPopup(yolPopupIcerigi);
+          cizgi.bindTooltip(yolTooltipMetni(yol), {
+            sticky: true, direction: "top", opacity: .96, className: "yer-tooltip"
+          });
+
+          cizgi.on("click", function(e) {
+            L.DomEvent.stopPropagation(e);
+            sonTiklananYolKonum = e.latlng;
+            window.acikYorumMekani = yol;
+            secilenYorumMekani = yol;
+          });
+
+          cizgi.on("popupopen", function() {
+            window.acikYorumMekani = yol;
+            secilenYorumMekani = yol;
+            isletmePuanOzetiniYukle();
+          });
+
+          yolCizgileri.push({ cizgi, yol });
         });
+
+        yolTooltipGuncelle();
       })
       .catch(hata => console.error("Yollar yüklenirken hata:", hata));
 
@@ -1371,6 +1543,7 @@
       .then(veriler => {
         yerlerListesi = veriler;
         veriler.forEach(yer => {
+          yer._tur = "isletme";
           let renkKodu = '#dc3545';
           const suAn = new Date();
           const suAnSaat = suAn.getHours() + (suAn.getMinutes() / 60);
@@ -1402,7 +1575,11 @@
             weight: 2
           }).addTo(map);
 
-          nokta.on('click', function(e) { L.DomEvent.stopPropagation(e); });
+          nokta.on('click', function(e) {
+            L.DomEvent.stopPropagation(e);
+            window.acikYorumMekani = yer;
+            secilenYorumMekani = yer;
+          });
 
           const mekan = `
             <div class="popup-isletme">
@@ -1417,10 +1594,7 @@
               <button class="btn-rota" style="background:#25845c" onclick="secilenYorumMekani = window.acikYorumMekani; yorumPaneliniAc()">Yorum Yap ve Puanla</button>
             </div>`;
           nokta._yerVerisi = yer;
-          nokta.on("click", function() {
-            window.acikYorumMekani = yer;
-            secilenYorumMekani = yer;
-          });
+
           const hoverBilgisi = `
             <div style="min-width:190px">
               <strong>${htmlGuvenli(yer.isim || "İşletme")}</strong><br>
@@ -1430,13 +1604,11 @@
           nokta.bindTooltip(hoverBilgisi, {
             sticky: true, direction: "top", opacity: .98, className: "yer-tooltip", permanent: false
           });
-          nokta.on("mouseover", function() {
-            window.acikYorumMekani = yer;
-            secilenYorumMekani = yer;
-          });
+
           isletmeNoktalari.push(nokta);
           nokta.bindPopup(mekan);
           nokta.on("popupopen", function() {
+            window.acikYorumMekani = yer;
             secilenYorumMekani = yer;
             isletmePuanOzetiniYukle();
           });
