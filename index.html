@@ -10,7 +10,10 @@
 </head>
 <body>
 
-  <div class="hesap-alani">
+  <!-- Site içi bildirim (Toast) alanı -->
+  <div id="toast-alani" aria-live="polite" aria-atomic="true"></div>
+
+  <div class="hesap-alani" id="hesap-alani">
     <div class="sag-ust-aksiyonlar">
       <button class="konum-paylas-btn" id="konum-paylas-btn" type="button" onclick="konumPaylasGenel()" aria-label="Konum Paylaş" title="Konum Paylaş">
         <span class="konum-paylas-ikon" aria-hidden="true">📍</span>
@@ -68,41 +71,71 @@
       <h3 class="panel-baslik">Yorumlarım</h3>
       <div id="yorum-bilgi">Yorumlarınız yükleniyor...</div>
     </div>
-  </div>
 
-  <div class="auth-kutu" id="giris-formu">
-    <h3>Oturum Aç</h3>
-    <form onsubmit="return girisKontrol(event)">
-      <label for="giris-email">E-posta:</label>
-      <input type="email" id="giris-email" placeholder="E-posta adresiniz" required>
-      <label for="giris-sifre">Şifre:</label>
-      <input type="password" id="giris-sifre" placeholder="Şifreniz" required>
-      <button type="submit">Giriş Yap</button>
-      <button type="button" onclick="formKapat()">Kapat</button>
-    </form>
-  </div>
+    <!-- Sekmeli Modern Giriş / Kayıt Kartı (Sağ Üstte) -->
+    <div class="auth-kart" id="auth-karti" role="dialog" aria-label="Oturum aç veya kaydol">
+      <div class="auth-ust">
+        <div>
+          <strong class="auth-baslik" id="auth-baslik">Tekrar Hoş Geldin</strong>
+          <small class="auth-alt-metin" id="auth-alt-metin">Devam etmek için hesabına giriş yap.</small>
+        </div>
+        <button class="panel-kapat" type="button" onclick="formKapat()" aria-label="Kapat">×</button>
+      </div>
 
-  <div class="auth-kutu" id="kayit-formu">
-    <h3>Hesap Oluştur</h3>
-    <form onsubmit="return kayitKontrol(event)">
-      <label for="kayit-ad">Ad:</label>
-      <input type="text" id="kayit-ad" placeholder="Adınız" required>
-      <label for="kayit-soyad">Soyad:</label>
-      <input type="text" id="kayit-soyad" placeholder="Soyadınız" required>
-      <label for="kayit-email">E-posta:</label>
-      <input type="email" id="kayit-email" placeholder="E-posta adresiniz" required>
-      <label for="kayit-sifre">Şifre:</label>
-      <input type="password" id="kayit-sifre" placeholder="En az 6 karakter" minlength="6" required>
-      <label for="kayit-cinsiyet">Cinsiyet:</label>
-      <select id="kayit-cinsiyet" required>
-        <option value="">Cinsiyet seçiniz</option>
-        <option value="Kadın">Kadın</option>
-        <option value="Erkek">Erkek</option>
-        <option value="Belirtmek istemiyorum">Belirtmek istemiyorum</option>
-      </select>
-      <button type="submit">Kaydol</button>
-      <button type="button" onclick="formKapat()">Kapat</button>
-    </form>
+      <div class="auth-sekmeler" role="tablist">
+        <button type="button" class="auth-sekme aktif" id="sekme-giris" onclick="formAc('giris')" role="tab">Giriş Yap</button>
+        <button type="button" class="auth-sekme" id="sekme-kayit" onclick="formAc('kayit')" role="tab">Kaydol</button>
+      </div>
+
+      <form id="giris-formu" class="auth-form" onsubmit="return girisKontrol(event)">
+        <div class="alan-grup">
+          <label for="giris-email">E-posta</label>
+          <input type="email" id="giris-email" placeholder="ornek@eposta.com" autocomplete="email" required>
+        </div>
+        <div class="alan-grup">
+          <label for="giris-sifre">Şifre</label>
+          <div class="sifre-kapsayici">
+            <input type="password" id="giris-sifre" placeholder="Şifreniz" autocomplete="current-password" required>
+            <button type="button" class="sifre-goz" onclick="sifreGosterGizle('giris-sifre', this)" aria-label="Şifreyi göster">👁</button>
+          </div>
+        </div>
+        <button type="submit" class="auth-gonder-btn">Giriş Yap</button>
+      </form>
+
+      <form id="kayit-formu" class="auth-form" style="display:none;" onsubmit="return kayitKontrol(event)">
+        <div class="alan-ikili">
+          <div class="alan-grup">
+            <label for="kayit-ad">Ad</label>
+            <input type="text" id="kayit-ad" placeholder="Adınız" autocomplete="given-name" required>
+          </div>
+          <div class="alan-grup">
+            <label for="kayit-soyad">Soyad</label>
+            <input type="text" id="kayit-soyad" placeholder="Soyadınız" autocomplete="family-name" required>
+          </div>
+        </div>
+        <div class="alan-grup">
+          <label for="kayit-email">E-posta</label>
+          <input type="email" id="kayit-email" placeholder="ornek@eposta.com" autocomplete="email" required>
+        </div>
+        <div class="alan-grup">
+          <label for="kayit-sifre">Şifre</label>
+          <div class="sifre-kapsayici">
+            <input type="password" id="kayit-sifre" placeholder="En az 6 karakter" minlength="6" autocomplete="new-password" required>
+            <button type="button" class="sifre-goz" onclick="sifreGosterGizle('kayit-sifre', this)" aria-label="Şifreyi göster">👁</button>
+          </div>
+        </div>
+        <div class="alan-grup">
+          <label for="kayit-cinsiyet">Cinsiyet</label>
+          <select id="kayit-cinsiyet" required>
+            <option value="">Seçiniz</option>
+            <option value="Kadın">Kadın</option>
+            <option value="Erkek">Erkek</option>
+            <option value="Belirtmek istemiyorum">Belirtmek istemiyorum</option>
+          </select>
+        </div>
+        <button type="submit" class="auth-gonder-btn">Hesap Oluştur</button>
+      </form>
+    </div>
   </div>
 
   <div class="arama-kapsayici" id="arama-kapsayici">
@@ -141,10 +174,16 @@
   <button type="button" class="harita-fab" id="konum-btn" onclick="konumaOdaklan()" aria-label="Konumuma Odaklan" title="Konumuma Odaklan">⌖</button>
   <button type="button" id="sos-btn" onclick="sosModalAc()" aria-label="Acil Durum Menüsü" title="Acil Durum (SOS)">SOS</button>
 
+  <!-- Küçültülmüş "İşletmeleri Göster" Butonu -->
+  <button type="button" id="gorunen-ac-btn" onclick="isletmeListesiniAc()">
+    <span aria-hidden="true">🏪</span>
+    <span>İşletmeleri Göster</span>
+  </button>
+
   <aside id="gorunen-isletmeler" aria-live="polite">
     <div class="gorunen-ust">
       <div><strong>Bu alandaki işletmeler</strong><small id="gorunen-sayi">Haritayı yakınlaştırın</small></div>
-      <button type="button" id="gorunen-kapat" aria-label="Listeyi kapat">×</button>
+      <button type="button" id="gorunen-kapat" aria-label="Listeyi küçült">×</button>
     </div>
     <div id="gorunen-liste"><p class="gorunen-bos">Yakınlaştırdığınız alandaki işletmeler burada listelenir.</p></div>
   </aside>
@@ -203,7 +242,7 @@
           <span class="sos-btn-metin">WhatsApp ile Konum Gönder</span>
         </button>
 
-        <a class="sos-buyuk-btn sos-112" href="tel:112" onclick="sosSayacDurdur()">
+        <a class="sos-buyuk-btn sos-112" href="tel:112" onclick="sosSayacDurdur('Geri sayım durduruldu')">
           <span class="sos-btn-ikon" aria-hidden="true">📞</span>
           <span class="sos-btn-metin">112 Acil Ara</span>
         </a>

@@ -7,6 +7,32 @@ if (window.supabase && SUPABASE_URL.startsWith("https://") && SUPABASE_PUBLISHAB
   supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 }
 
+// SİTE İÇİ BİLDİRİM (TOAST)
+function bildirimGoster(mesaj, tur = "bilgi", sure = 3200) {
+  const alan = document.getElementById("toast-alani");
+  if (!alan) {
+    console.log(`[${tur}]`, mesaj);
+    return;
+  }
+
+  const toast = document.createElement("div");
+  toast.className = `toast ${tur}`;
+  const ikon = tur === "basari" ? "✓" : (tur === "hata" ? "!" : "i");
+  const ikonEl = document.createElement("span");
+  ikonEl.textContent = ikon;
+  const metinEl = document.createElement("span");
+  metinEl.textContent = String(mesaj || "");
+  toast.append(ikonEl, metinEl);
+
+  alan.appendChild(toast);
+  requestAnimationFrame(() => toast.classList.add("goster"));
+
+  setTimeout(() => {
+    toast.classList.remove("goster");
+    setTimeout(() => toast.remove(), 260);
+  }, sure);
+}
+
 // KULLANICI VE PANEL YÖNETİMİ
 let aktifKullanici = null;
 
@@ -17,14 +43,32 @@ function kullaniciGorunenAdi(user) {
   return tamAd || (user.email ? user.email.split("@")[0] : "Kullanıcı");
 }
 
+function authKartiAcikMi() {
+  const kart = document.getElementById("auth-karti");
+  return kart && kart.style.display === "block";
+}
+
 function menuAcKapat() {
   const menu = document.getElementById("hesap-menusu");
+  const panelAcik =
+    document.getElementById("bilgiler-paneli").style.display === "block" ||
+    document.getElementById("ayarlar-paneli").style.display === "block" ||
+    document.getElementById("yorumlar-paneli").style.display === "block";
+
+  if (authKartiAcikMi() || panelAcik) {
+    formKapat();
+    panelleriKapat();
+    menu.style.display = "block";
+    return;
+  }
+
   panelleriKapat();
   menu.style.display = (menu.style.display === "block") ? "none" : "block";
 }
 
 function panelAc(panelTuru) {
   document.getElementById("hesap-menusu").style.display = "none";
+  formKapat();
   panelleriKapat();
   if (panelTuru === "bilgiler") {
     sosArayuzGuncelle();
@@ -53,16 +97,56 @@ function panelleriKapat() {
 
 function formAc(tur) {
   document.getElementById("hesap-menusu").style.display = "none";
-  document.getElementById("giris-formu").style.display = "none";
-  document.getElementById("kayit-formu").style.display = "none";
-  if (tur === "giris") document.getElementById("giris-formu").style.display = "block";
-  else document.getElementById("kayit-formu").style.display = "block";
+  panelleriKapat();
+
+  const kart = document.getElementById("auth-karti");
+  const girisForm = document.getElementById("giris-formu");
+  const kayitForm = document.getElementById("kayit-formu");
+  const sekmeGiris = document.getElementById("sekme-giris");
+  const sekmeKayit = document.getElementById("sekme-kayit");
+  const baslik = document.getElementById("auth-baslik");
+  const altMetin = document.getElementById("auth-alt-metin");
+
+  kart.style.display = "block";
+
+  if (tur === "giris") {
+    girisForm.style.display = "flex";
+    kayitForm.style.display = "none";
+    sekmeGiris.classList.add("aktif");
+    sekmeKayit.classList.remove("aktif");
+    baslik.textContent = "Tekrar Hoş Geldin";
+    altMetin.textContent = "Devam etmek için hesabına giriş yap.";
+  } else {
+    girisForm.style.display = "none";
+    kayitForm.style.display = "flex";
+    sekmeGiris.classList.remove("aktif");
+    sekmeKayit.classList.add("aktif");
+    baslik.textContent = "Hesap Oluştur";
+    altMetin.textContent = "Güvenli rotaları puanlamak ve yorum yapmak için katıl.";
+  }
 }
 
 function formKapat() {
-  document.getElementById("giris-formu").style.display = "none";
-  document.getElementById("kayit-formu").style.display = "none";
+  const kart = document.getElementById("auth-karti");
+  if (kart) kart.style.display = "none";
 }
+
+function sifreGosterGizle(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  const goster = input.type === "password";
+  input.type = goster ? "text" : "password";
+  if (btn) btn.textContent = goster ? "🙈" : "👁";
+}
+
+// Hesap alanı dışına tıklanınca açık menü/form/panelleri kapat
+document.addEventListener("click", function (e) {
+  const alan = document.getElementById("hesap-alani");
+  if (!alan || alan.contains(e.target)) return;
+  document.getElementById("hesap-menusu").style.display = "none";
+  formKapat();
+  panelleriKapat();
+});
 
 function hesapArayuzunuGuncelle(user) {
   aktifKullanici = user || null;
@@ -98,22 +182,23 @@ function hesapArayuzunuGuncelle(user) {
     girisYokMenusu.style.display = "block";
     girisVarMenusu.style.display = "none";
     document.getElementById("hesap-menusu").style.display = "none";
+    formKapat();
     panelleriKapat();
   }
   sosArayuzGuncelle();
 }
 
 async function profilGuncelle() {
-  if (!supabaseClient || !aktifKullanici) return alert("Önce giriş yapmalısınız.");
+  if (!supabaseClient || !aktifKullanici) return bildirimGoster("Önce giriş yapmalısınız.", "hata");
   const ad = document.getElementById("ayar-ad").value.trim();
   const soyad = document.getElementById("ayar-soyad").value.trim();
   const cinsiyet = document.getElementById("ayar-cinsiyet").value;
   const acilAd = document.getElementById("ayar-acil-ad").value.trim();
   const acilTel = document.getElementById("ayar-acil-tel").value.trim();
 
-  if (!ad || !soyad) return alert("Ad ve soyad boş bırakılamaz.");
+  if (!ad || !soyad) return bildirimGoster("Ad ve soyad boş bırakılamaz.", "hata");
   if (acilTel && telefonNormalize(acilTel).length < 10) {
-    return alert("Acil durum telefonu geçerli değil (Örn: 05XX XXX XX XX).");
+    return bildirimGoster("Acil durum telefonu geçerli değil (Örn: 05XX XXX XX XX).", "hata");
   }
 
   const { data, error } = await supabaseClient.auth.updateUser({
@@ -125,37 +210,41 @@ async function profilGuncelle() {
       acil_kisi_tel: acilTel
     }
   });
-  if (error) return alert("Profil güncellenemedi: " + error.message);
+  if (error) return bildirimGoster("Profil güncellenemedi: " + error.message, "hata");
   hesapArayuzunuGuncelle(data.user);
-  alert("Profil bilgileriniz güncellendi.");
+  bildirimGoster("Profil bilgileriniz güncellendi.", "basari");
   panelleriKapat();
 }
 
 async function cikisYap() {
-  if (!supabaseClient) return alert("Supabase bağlantısı kurulamadı.");
+  if (!supabaseClient) return bildirimGoster("Supabase bağlantısı kurulamadı.", "hata");
   const { error } = await supabaseClient.auth.signOut();
-  if (error) alert("Çıkış yapılamadı: " + error.message);
+  if (error) bildirimGoster("Çıkış yapılamadı: " + error.message, "hata");
   else {
     try { localStorage.removeItem(ACIL_KISI_STORAGE_KEY); } catch (e) {}
-    alert("Oturumunuz kapatıldı.");
+    bildirimGoster("Oturumunuz kapatıldı.", "bilgi");
     hesapArayuzunuGuncelle(null);
   }
 }
 
 async function girisKontrol(event) {
   event.preventDefault();
-  if (!supabaseClient) { alert("Supabase bağlantısı kurulamadı."); return false; }
+  if (!supabaseClient) { bildirimGoster("Supabase bağlantısı kurulamadı.", "hata"); return false; }
   const email = document.getElementById("giris-email").value.trim();
   const sifre = document.getElementById("giris-sifre").value;
   const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: sifre });
-  if (error) alert("Giriş yapılamadı: " + error.message);
-  else { alert("Hoş geldiniz! Giriş başarılı."); formKapat(); hesapArayuzunuGuncelle(data.user); }
+  if (error) bildirimGoster("Giriş yapılamadı: " + error.message, "hata");
+  else {
+    formKapat();
+    hesapArayuzunuGuncelle(data.user);
+    bildirimGoster(`Hoş geldin, ${kullaniciGorunenAdi(data.user)}!`, "basari");
+  }
   return false;
 }
 
 async function kayitKontrol(event) {
   event.preventDefault();
-  if (!supabaseClient) { alert("Supabase bağlantısı kurulamadı."); return false; }
+  if (!supabaseClient) { bildirimGoster("Supabase bağlantısı kurulamadı.", "hata"); return false; }
   const ad = document.getElementById("kayit-ad").value.trim();
   const soyad = document.getElementById("kayit-soyad").value.trim();
   const email = document.getElementById("kayit-email").value.trim();
@@ -168,9 +257,14 @@ async function kayitKontrol(event) {
     options: { data: { kullanici_adi: ad, kullanici_soyadi: soyad, cinsiyet } }
   });
 
-  if (error) alert("Kayıt yapılamadı: " + error.message);
-  else if (data.session) { alert("Kayıt başarılı! Hesabınız oluşturuldu."); formKapat(); }
-  else { alert("Kayıt isteğiniz alındı. E-posta doğrulaması gerekiyorsa gelen kutunuzu kontrol edin."); formKapat(); }
+  if (error) bildirimGoster("Kayıt yapılamadı: " + error.message, "hata");
+  else if (data.session) {
+    formKapat();
+    bildirimGoster("Hesabınız oluşturuldu ve giriş yapıldı!", "basari");
+  } else {
+    formKapat();
+    bildirimGoster("Kayıt alındı. E-posta doğrulaması için gelen kutunuzu kontrol edin.", "bilgi", 4500);
+  }
   return false;
 }
 
@@ -252,11 +346,10 @@ function konumLinkiOlustur() {
   return null;
 }
 
-// Acil olmayan genel konum paylaşımı (sağ üstteki 📍 butonu)
 async function konumPaylasGenel() {
   const link = konumLinkiOlustur();
   if (!link) {
-    alert("Konumunuz henüz alınamadı. GPS iznini kontrol edip tekrar deneyin.");
+    bildirimGoster("Konumunuz henüz alınamadı. GPS iznini kontrol edin.", "hata");
     if (gpsTakipId === null) gpsTakibiniBaslat();
     return;
   }
@@ -274,14 +367,12 @@ async function konumPaylasGenel() {
 
   try {
     await navigator.clipboard.writeText(link);
-    gpsDurumMesaji("📍 Konum linki panoya kopyalandı.");
-    alert("Konum linki panoya kopyalandı:\n" + link);
+    bildirimGoster("Konum linki panoya kopyalandı.", "basari");
   } catch (e) {
     window.prompt("Konum linkini kopyalamak için Ctrl+C / basılı tutun:", link);
   }
 }
 
-// Mobil tarayıcıların otomatik ses engelini aşmak için AudioContext hazırlığı
 function sesMotorunuHazirla() {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) return;
@@ -369,7 +460,7 @@ function sirenBaslat() {
   sosSayacDurdur();
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) {
-    return alert("Tarayıcınız sesli siren özelliğini desteklemiyor.");
+    return bildirimGoster("Tarayıcınız sesli siren özelliğini desteklemiyor.", "hata");
   }
 
   try {
@@ -405,16 +496,13 @@ function sirenBaslat() {
     sirenButonGorunumuGuncelle();
   } catch (e) {
     sirenDurdur();
-    alert("Siren başlatılamadı. Telefonunuzun ses ayarlarını kontrol edin.");
+    bildirimGoster("Siren başlatılamadı. Telefonunuzun ses ayarlarını kontrol edin.", "hata");
   }
 }
 
 function sirenAcKapat() {
-  if (sirenAktif) {
-    sirenDurdur();
-  } else {
-    sirenBaslat();
-  }
+  if (sirenAktif) sirenDurdur();
+  else sirenBaslat();
 }
 
 window.addEventListener("pagehide", () => {
@@ -455,11 +543,11 @@ async function sosKisiKaydetButonu() {
   const ad = document.getElementById("sos-ad-input").value.trim();
   const tel = document.getElementById("sos-tel-input").value.trim();
   if (telefonNormalize(tel).length < 10) {
-    return alert("Lütfen geçerli bir telefon numarası girin (Örn: 05XX XXX XX XX).");
+    return bildirimGoster("Geçerli bir telefon numarası girin (Örn: 05XX XXX XX XX).", "hata");
   }
   await acilKisiKaydet(ad || "Acil Durum Kişisi", tel);
   document.getElementById("sos-kisi-form").style.display = "none";
-  alert("Acil durum kişisi kaydedildi.");
+  bildirimGoster("Acil durum kişisi kaydedildi.", "basari");
 }
 
 function sosWhatsAppGonder() {
@@ -469,7 +557,7 @@ function sosWhatsAppGonder() {
   if (numara.length < 10) {
     document.getElementById("sos-kisi-form").style.display = "block";
     document.getElementById("sos-tel-input").focus();
-    return alert("Önce acil durum kişisinin telefon numarasını kaydedin.");
+    return bildirimGoster("Önce acil durum kişisinin numarasını kaydedin.", "hata");
   }
 
   const konumLinki = konumLinkiOlustur();
@@ -487,7 +575,7 @@ function guvendeyimGonder() {
     sosModalAc();
     sosSayacDurdur("Geri sayım durduruldu");
     document.getElementById("sos-kisi-form").style.display = "block";
-    return alert("Önce acil durum kişisinin telefon numarasını kaydedin.");
+    return bildirimGoster("Önce acil durum kişisinin numarasını kaydedin.", "hata");
   }
 
   const konumLinki = konumLinkiOlustur();
@@ -504,7 +592,7 @@ function vardimBildir() {
     sosModalAc();
     sosSayacDurdur("Geri sayım durduruldu");
     document.getElementById("sos-kisi-form").style.display = "block";
-    return alert("Vardım mesajı göndermek için önce acil durum kişisi kaydedin.");
+    return bildirimGoster("Vardım mesajı için önce acil durum kişisi kaydedin.", "hata");
   }
   guvendeyimGonder();
   rotayiIptalEt();
@@ -541,6 +629,26 @@ function yolKimligi(yol) {
 function mekanKimligi(yer) {
   if (yer && yer._tur === "yol") return yolKimligi(yer);
   return String(yer.osm_id || yer.id || (Number(yer.lat).toFixed(6) + "_" + Number(yer.lon).toFixed(6)));
+}
+
+function kategoriIkonuBul(yer) {
+  const metin = `${yer.kategori || ""} ${yer.isim || ""}`.toLocaleLowerCase("tr-TR");
+
+  if (/eczane|pharmacy|sağlık|saglik|hastane|klinik|doktor|diş|dis|veteriner|medikal/.test(metin)) return "➕";
+  if (/kafe|cafe|kahve|coffee|çay|cay|pastane|bakery|fırın|firin/.test(metin)) return "☕";
+  if (/restoran|lokanta|restaurant|yemek|fast_food|burger|pizza|pide|döner|doner|kebap|tost|büfe|bufe|köfte|kofte/.test(metin)) return "🍽";
+  if (/market|süpermarket|supermarket|bakkal|manav|kasap|bütçe|şok|sok|bim|a101|migros|tekel/.test(metin)) return "🛒";
+  if (/okul|lise|kolej|üniversite|universite|eğitim|egitim|kurs|kreş|kres|anaokulu|kütüphane/.test(metin)) return "🎓";
+  if (/cami|mosque|ibadet|kilise/.test(metin)) return "🕌";
+  if (/banka|atm|döviz|doviz/.test(metin)) return "💳";
+  if (/otel|hotel|pansiyon|hostel|yurt/.test(metin)) return "🏨";
+  if (/park|bahçe|bahce|spor|gym|fitness|halı saha/.test(metin)) return "🌳";
+  if (/kuaför|kuafor|berber|güzellik|guzellik|spa|masaj/.test(metin)) return "✂";
+  if (/benzin|akaryakıt|petrol|istasyon|fuel|oto|tamir|servis|lastik/.test(metin)) return "⛽";
+  if (/giyim|mağaza|magaza|butik|ayakkabı|ayakkabi|avm|alışveriş|alisveris/.test(metin)) return "🛍";
+  if (/polis|karakol|jandarma|itfaiye|zabıta|belediye/.test(metin)) return "🛡";
+  if (/sinema|tiyatro|müze|muze|kültür|kultur/.test(metin)) return "🎭";
+  return "●";
 }
 
 function yildizlariOlustur(kapsayiciId, tur) {
@@ -592,7 +700,7 @@ function yorumModalKapat() {
 
 async function yorumSil(yorumId) {
   if (!supabaseClient || !aktifKullanici) {
-    return alert("Yorum silmek için önce giriş yapmalısınız.");
+    return bildirimGoster("Yorum silmek için önce giriş yapmalısınız.", "hata");
   }
   if (!yorumId) return;
   if (!confirm("Bu değerlendirmeyi silmek istediğinize emin misiniz?")) return;
@@ -604,12 +712,12 @@ async function yorumSil(yorumId) {
     .eq("user_id", aktifKullanici.id);
 
   if (error) {
-    alert("Yorum silinemedi: " + error.message);
+    bildirimGoster("Yorum silinemedi: " + error.message, "hata");
     console.error("Yorum silme hatası:", error.message);
     return;
   }
 
-  alert("Değerlendirmeniz silindi.");
+  bildirimGoster("Değerlendirmeniz silindi.", "basari");
   await tumGuvenlikPuanlariniYukle();
 
   const yorumModalAcik = document.getElementById("yorum-modal-arka")?.style.display === "block";
@@ -693,7 +801,7 @@ async function isletmeYorumlariniYukle() {
 
 async function yorumGonder() {
   if (!supabaseClient || !aktifKullanici) {
-    alert("Yorum yapmak için önce hesabınıza giriş yapmalısınız.");
+    bildirimGoster("Yorum yapmak için önce giriş yapmalısınız.", "hata");
     return;
   }
   if (!secilenYorumMekani) return;
@@ -702,14 +810,14 @@ async function yorumGonder() {
 
   if (yolMu) {
     if (seciliGuvenlikPuani < 1)
-      return alert("Lütfen bu sokak/cadde için 1-5 arası güvenlik kalkanı seçin.");
+      return bildirimGoster("Lütfen 1-5 arası güvenlik kalkanı seçin.", "hata");
   } else {
     if (seciliIsletmePuani < 1 || seciliGuvenlikPuani < 1)
-      return alert("Lütfen işletme ve güvenlik için ayrı ayrı 1-5 puan seçin.");
+      return bildirimGoster("Lütfen işletme ve güvenlik için ayrı ayrı puan seçin.", "hata");
   }
 
   if (comment.length < 10 || comment.length > 1000)
-    return alert("Yorumunuz 10 ile 1000 karakter arasında olmalıdır.");
+    return bildirimGoster("Yorumunuz 10 ile 1000 karakter arasında olmalıdır.", "hata");
 
   const payload = {
     place_id: mekanKimligi(secilenYorumMekani),
@@ -723,10 +831,10 @@ async function yorumGonder() {
   const { error } = await supabaseClient.from("isletme_yorumlari")
     .upsert(payload, { onConflict: "place_id,user_id" });
   if (error) {
-    alert("Yorum kaydedilemedi: " + error.message);
+    bildirimGoster("Yorum kaydedilemedi: " + error.message, "hata");
     return;
   }
-  alert("Değerlendirmeniz kaydedildi.");
+  bildirimGoster("Değerlendirmeniz kaydedildi.", "basari");
   document.getElementById("yorum-metni").value = "";
 
   await tumGuvenlikPuanlariniYukle();
@@ -873,13 +981,12 @@ let yollarListesi = [];
 let yolCizgileri = [];
 let yerlerListesi = [];
 let isletmeNoktalari = [];
-let isletmeIsimEtiketleri = [];
 let guncelEnlem = null;
 let guncelBoylam = null;
 let guvenlikPuanHaritasi = {};
 let rotaIstekId = 0;
 
-// GECE / GÜNDÜZ MODU (CSS filtresi ile, API gerektirmez)
+// GECE / GÜNDÜZ MODU (CSS filtresi ile)
 const TEMA_STORAGE_KEY = "guvenli_yol_tema_v1";
 let geceModuAktif = false;
 
@@ -922,7 +1029,6 @@ function konumaOdaklan() {
 }
 
 // SAKİN VE FERAH HARİTA STİLLERİ
-// Puansız sokaklar görünmez (ama tıklanabilir) kalır; puanlı sokaklar yarı saydam pastel boyanır.
 function yolStiliHesapla(yol) {
   const anaCaddeMi = (yol.tur === "Ana Cadde");
   const puan = guvenlikPuanHaritasi[yolKimligi(yol)];
@@ -1058,14 +1164,30 @@ function yurumeTahminiDakika(km) {
   return Math.max(1, Math.round((km * 1.30 / 4.8) * 60));
 }
 
-// GÖRÜNEN İŞLETMELER LİSTESİ & ETİKETLER
+// GÖRÜNEN İŞLETMELER LİSTESİ (KÜÇÜLTÜLEBİLİR)
 let gorunenListeAcik = true;
+
+function isletmeListesiniAc() {
+  gorunenListeAcik = true;
+  gorunenIsletmeleriGuncelle();
+}
+
 function gorunenIsletmeleriGuncelle() {
   const panel = document.getElementById("gorunen-isletmeler");
+  const acBtn = document.getElementById("gorunen-ac-btn");
   const liste = document.getElementById("gorunen-liste");
   if (!panel || !liste || !yerlerListesi.length) return;
+
   panel.style.display = "none";
-  if (navigasyonModu || !gorunenListeAcik || map.getZoom() < 16) return;
+  if (acBtn) acBtn.style.display = "none";
+
+  if (navigasyonModu || map.getZoom() < 16) return;
+
+  if (!gorunenListeAcik) {
+    if (acBtn) acBtn.style.display = "inline-flex";
+    return;
+  }
+
   const bounds = map.getBounds();
   const center = map.getCenter();
   const items = yerlerListesi
@@ -1106,28 +1228,6 @@ function gorunenIsletmeleriGuncelle() {
       if (marker) marker.openPopup();
     });
     liste.appendChild(btn);
-  });
-}
-
-function isimEtiketleriniGuncelle() {
-  isletmeIsimEtiketleri.forEach(label => map.removeLayer(label));
-  isletmeIsimEtiketleri = [];
-  if (map.getZoom() < 16) return;
-  const bounds = map.getBounds();
-  const secilenNoktalar = [];
-  isletmeNoktalari.forEach(marker => {
-    const ll = marker.getLatLng();
-    if (!bounds.contains(ll)) return;
-    const px = map.latLngToContainerPoint(ll);
-    if (secilenNoktalar.some(p => Math.abs(p.x - px.x) < 105 && Math.abs(p.y - px.y) < 24)) return;
-    secilenNoktalar.push(px);
-    const yer = marker._yerVerisi;
-    const label = L.tooltip({
-      permanent: true, direction: "top", offset: [0, -7],
-      className: "isletme-etiket", opacity: .96
-    }).setLatLng(ll).setContent(htmlGuvenli(yer.isim || "İşletme"));
-    label.addTo(map);
-    isletmeIsimEtiketleri.push(label);
   });
 }
 
@@ -1541,6 +1641,7 @@ function rotayiBaslat() {
 
   document.getElementById("arama-kapsayici").style.display = "none";
   document.getElementById("gorunen-isletmeler").style.display = "none";
+  document.getElementById("gorunen-ac-btn").style.display = "none";
   document.getElementById("msj").style.display = "none";
 
   navBilgiGuncelle(seciliVeri.rota.distance / 1000, aktifNavAnaliz);
@@ -1614,9 +1715,20 @@ function tiklananYoluHedefSec() {
   hedefBelirle(sonTiklananYolKonum.lat, sonTiklananYolKonum.lng, ad);
 }
 
+function secilenIsletmeyiHedefSec() {
+  const yer = window.acikYorumMekani;
+  if (!yer) return;
+  map.closePopup();
+  hedefBelirle(Number(yer.lat), Number(yer.lon), yer.isim || "İşletme");
+}
+
 async function hedefBelirle(lat, lng, isim = "Hedef Noktası") {
   const gecerliIstekId = ++rotaIstekId;
   aktifHedefBilgisi = { lat: Number(lat), lng: Number(lng), isim };
+
+  // Hedef seçildiğinde işletme listesini "İşletmeleri Göster" butonu olarak küçült
+  gorunenListeAcik = false;
+  gorunenIsletmeleriGuncelle();
 
   if (navigasyonModu) {
     navigasyonModu = false;
@@ -1762,7 +1874,7 @@ map.on("click", function (e) {
   hedefBelirle(e.latlng.lat, e.latlng.lng, "Seçilen Nokta");
 });
 
-// YOLLAR.JSON YÜKLEME (puansızlar görünmez ama üzerine gelince hafif belirginleşir)
+// YOLLAR.JSON YÜKLEME
 fetch("yollar.json")
   .then(response => {
     if (!response.ok) throw new Error("Yollar dosyası okunamadı");
@@ -1824,7 +1936,7 @@ fetch("yollar.json")
   })
   .catch(hata => console.error("Yollar yüklenirken hata:", hata));
 
-// YERLER.JSON YÜKLEME (daha küçük ve zarif işletme noktaları)
+// YERLER.JSON YÜKLEME (Kategori ikonlu, yumuşak renkli pinler; sabit isim baloncuğu yok)
 fetch("yerler.json")
   .then(response => {
     if (!response.ok) throw new Error("JSON dosyası okunamadı: " + response.statusText);
@@ -1834,36 +1946,38 @@ fetch("yerler.json")
     yerlerListesi = veriler;
     veriler.forEach(yer => {
       yer._tur = "isletme";
-      let renkKodu = "#dc3545";
+      let acikMi = false;
       const suAn = new Date();
       const suAnSaat = suAn.getHours() + (suAn.getMinutes() / 60);
 
       if (yer.acilis_saatleri && yer.acilis_saatleri !== "Belirtilmemiş") {
         const saatMetni = yer.acilis_saatleri.toLowerCase();
         if (saatMetni.includes("24/7") || saatMetni.includes("24 saat") || saatMetni.includes("24 hours")) {
-          renkKodu = "#28a745";
+          acikMi = true;
         } else {
           const eslesme = saatMetni.match(/(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})/);
           if (eslesme) {
             const acilis = parseInt(eslesme[1], 10) + (parseInt(eslesme[2], 10) / 60);
             const kapanis = parseInt(eslesme[3], 10) + (parseInt(eslesme[4], 10) / 60);
-            const suAnAcik = (kapanis < acilis)
+            acikMi = (kapanis < acilis)
               ? (suAnSaat >= acilis || suAnSaat <= kapanis)
               : (suAnSaat >= acilis && suAnSaat <= kapanis);
-            renkKodu = suAnAcik ? "#28a745" : "#dc3545";
           }
         }
       }
 
-      yer._suAnAcik = (renkKodu === "#28a745");
+      yer._suAnAcik = acikMi;
+      const kategoriIkon = kategoriIkonuBul(yer);
 
-      const nokta = L.circleMarker([yer.lat, yer.lon], {
-        radius: 6.5,
-        color: "#ffffff",
-        fillColor: renkKodu,
-        fillOpacity: 0.88,
-        weight: 1.5
-      }).addTo(map);
+      const pinIkon = L.divIcon({
+        className: "kategori-pin-kapsayici",
+        html: `<div class="kategori-pin ${acikMi ? "acik" : "kapali"}">${kategoriIkon}</div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+        popupAnchor: [0, -12]
+      });
+
+      const nokta = L.marker([yer.lat, yer.lon], { icon: pinIkon }).addTo(map);
 
       nokta.on("click", function (e) {
         L.DomEvent.stopPropagation(e);
@@ -1873,14 +1987,14 @@ fetch("yerler.json")
 
       const mekan = `
         <div class="popup-isletme">
-          <h3>${htmlGuvenli(yer.isim || "İşletme")}</h3>
+          <h3>${kategoriIkon} ${htmlGuvenli(yer.isim || "İşletme")}</h3>
           <div class="popup-kategori">${htmlGuvenli(yer.kategori || "Kategori belirtilmemiş")}</div>
           <div class="popup-satir"><b>Çalışma saati:</b> ${htmlGuvenli(yer.acilis_saatleri || "Belirtilmemiş")}</div>
           <div class="popup-satir">${htmlGuvenli(yer.saat_durumu || "")}</div>
           <div class="popup-puan"><strong>İşletme değerlendirmesi</strong><span id="popup-puan-ozet">Puanlar yükleniyor...</span></div>
           <strong style="font-size:12px">Son yorumlar</strong>
           <div class="popup-yorumlar" id="popup-son-yorumlar">Yorumlar yükleniyor...</div>
-          <button class="btn-rota" onclick="hedefBelirle(${Number(yer.lat)}, ${Number(yer.lon)}, '${String(yer.isim || "İşletme").replace(/\\/g, "\\\\").replace(/'/g, "\\'")}')">Burayı Hedef Seç</button>
+          <button class="btn-rota" onclick="secilenIsletmeyiHedefSec()">Burayı Hedef Seç</button>
           <button class="btn-rota" style="background:#25845c" onclick="secilenYorumMekani = window.acikYorumMekani; yorumPaneliniAc()">Yorum Yap ve Puanla</button>
         </div>`;
       nokta._yerVerisi = yer;
@@ -1904,15 +2018,11 @@ fetch("yerler.json")
       });
     });
 
-    isletmeEtiketleriniGuncelle();
+    gorunenIsletmeleriGuncelle();
   })
   .catch(hata => console.error("Veri yüklenirken hata oluştu:", hata));
 
-function isletmeEtiketleriniGuncelle() {
-  isimEtiketleriniGuncelle();
-  gorunenIsletmeleriGuncelle();
-}
-map.on("zoomend moveend", isletmeEtiketleriniGuncelle);
+map.on("zoomend moveend", gorunenIsletmeleriGuncelle);
 
 // ARAMA ÇUBUĞU OLAYLARI
 const aramaInput = document.getElementById("arama-input");
@@ -1971,7 +2081,7 @@ aramaInput.addEventListener("input", function () {
 
 document.getElementById("gorunen-kapat").addEventListener("click", function () {
   gorunenListeAcik = false;
-  document.getElementById("gorunen-isletmeler").style.display = "none";
+  gorunenIsletmeleriGuncelle();
 });
 
 document.getElementById("arama-temizle").addEventListener("click", function () {
