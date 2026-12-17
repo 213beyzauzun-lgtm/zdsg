@@ -723,6 +723,7 @@
     let sonPuanliRotalar = [];
     let onizlenenRotaIndeksi = 0;
     let navigasyonModu = false;
+    let aktifRotaKoordinatlari = [];
     let yollarListesi = [];
     let yerlerListesi = [];
     let isletmeNoktalari = [];
@@ -824,7 +825,6 @@
     });
 
     // GELİŞMİŞ GPS TAKİP SİSTEMİ
-    // watchPosition tek kez başlatılır; hata ve doğruluk değerleri ayrı yönetilir.
     let gpsTakipId = null;
     let gpsDogruKonum = false;
     let gpsSonHata = null;
@@ -832,7 +832,6 @@
     let gpsDogrulukCemberi = null;
 
     function gpsDurumMesaji(metin) {
-      // GPS güncellemeleri aktif rota/navigasyon bilgisini sürekli ezmesin.
       if (!navigasyonModu) {
         document.getElementById("msj").textContent = metin;
       }
@@ -846,10 +845,8 @@
       }
       if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
         gpsDurumMesaji("GPS için HTTPS bağlantısı veya localhost kullanmalısınız.");
-        // Bazı tarayıcılarda yine de izin isteği mümkün olabilir; takibi başlatmayı dene.
       }
 
-      // Aynı sayfada yanlışlıkla birden fazla GPS takibi açılmasını önle.
       if (gpsTakipId !== null) return;
 
       gpsDurumMesaji("GPS konumunuz alınıyor...");
@@ -880,7 +877,6 @@
               keyboard: false
             }).addTo(map).bindPopup("<b>Şu Anki Konumunuz</b>");
 
-            // İlk GPS konumu geldiğinde haritayı kullanıcının yakınına taşı.
             if (!gpsIlkKonumAlindi) {
               map.setView(yeniKonum, 16);
               gpsIlkKonumAlindi = true;
@@ -889,7 +885,6 @@
             kulkonum.setLatLng(yeniKonum);
           }
 
-          // GPS doğruluğunu haritada yaklaşık bir çemberle göster.
           if (Number.isFinite(dogruluk) && dogruluk > 0) {
             if (!gpsDogrulukCemberi) {
               gpsDogrulukCemberi = L.circle(yeniKonum, {
@@ -907,12 +902,12 @@
             }
           }
 
-          // Navigasyon sırasında harita GPS konumunu takip eder.
+          // Navigasyon sırasında harita GPS konumunu takip eder ve arkadaki yeşil izi kırpar.
           if (navigasyonModu) {
             map.panTo(yeniKonum, { animate: true, duration: 0.35 });
+            aktifRotayiKirp(enlem, boylam);
           }
 
-          // İlk konum alındığında veya doğruluk çok düşük olduğunda kullanıcıyı bilgilendir.
           if (!gpsIlkKonumAlindi || !navigasyonModu) {
             const dogrulukMetni = Number.isFinite(dogruluk)
               ? Math.round(dogruluk) + " metre"
@@ -955,10 +950,7 @@
       }
     }
 
-    // Sayfa arka plana/başka sayfaya geçerken GPS kaynağını serbest bırak.
     window.addEventListener("pagehide", gpsTakibiniDurdur);
-
-    // Sayfaya geri dönülürse konum takibini yeniden başlat.
     window.addEventListener("pageshow", function () {
       if (gpsTakipId === null) gpsTakibiniBaslat();
     });
@@ -1115,6 +1107,47 @@
       });
     }
 
+    // Yürüdükçe arkada kalan yeşil rota izini kırpar
+    function aktifRotayiKirp(enlem, boylam) {
+      if (!navigasyonModu || !rotaKatmanlari.length || aktifRotaKoordinatlari.length < 2) return;
+
+      const cosLat = Math.cos(enlem * Math.PI / 180);
+      let enYakinIndeks = 0;
+      let enKucukMesafe = Infinity;
+      let enYakinNokta = [enlem, boylam];
+
+      for (let i = 0; i < aktifRotaKoordinatlari.length - 1; i++) {
+        const [aLat, aLon] = aktifRotaKoordinatlari[i];
+        const [bLat, bLon] = aktifRotaKoordinatlari[i + 1];
+
+        const dx = bLat - aLat;
+        const dy = (bLon - aLon) * cosLat;
+        const uzunlukKare = dx * dx + dy * dy;
+
+        let t = 0;
+        if (uzunlukKare > 0) {
+          t = ((enlem - aLat) * dx + (boylam - aLon) * cosLat * dy) / uzunlukKare;
+          t = Math.max(0, Math.min(1, t));
+        }
+
+        const pLat = aLat + t * dx;
+        const pLon = aLon + t * (bLon - aLon);
+        const mesafe = mesafeHesapla(enlem, boylam, pLat, pLon);
+
+        if (mesafe < enKucukMesafe) {
+          enKucukMesafe = mesafe;
+          enYakinIndeks = i;
+          enYakinNokta = [pLat, pLon];
+        }
+      }
+
+      // Kullanıcı rotadan 50 metreden fazla sapmadıysa gerideki izi temizle
+      if (enKucukMesafe <= 0.05) {
+        const kalanRota = [enYakinNokta, ...aktifRotaKoordinatlari.slice(enYakinIndeks + 1)];
+        rotaKatmanlari[0].setLatLngs(kalanRota);
+      }
+    }
+
     // 2. AŞAMA: "Rotayı Seç" tuşuna basınca diğer yolları ve panelleri gizleyip navigasyona geçer
     function rotayiBaslat() {
       const seciliIndeks = onizlenenRotaIndeksi;
@@ -1123,6 +1156,7 @@
       if (!seciliKatman || !seciliVeri) return;
 
       navigasyonModu = true;
+      aktifRotaKoordinatlari = seciliVeri.koordinatlar.slice();
 
       rotaKatmanlari.forEach((katman, i) => {
         if (i !== seciliIndeks) map.removeLayer(katman);
@@ -1136,6 +1170,11 @@
         dashArray: null
       });
       seciliKatman.bringToFront();
+
+      if (Number.isFinite(guncelEnlem) && Number.isFinite(guncelBoylam)) {
+        aktifRotayiKirp(guncelEnlem, guncelBoylam);
+      }
+
       map.fitBounds(seciliKatman.getBounds(), { padding: [60, 60] });
 
       document.getElementById("arama-kapsayici").style.display = "none";
@@ -1153,6 +1192,7 @@
     // Navigasyon modundan çıkıp arama çubuğunu ve panelleri geri getirir
     function navigasyonuBitir() {
       navigasyonModu = false;
+      aktifRotaKoordinatlari = [];
 
       rotaKatmanlari.forEach(k => map.removeLayer(k));
       rotaKatmanlari = [];
@@ -1175,6 +1215,7 @@
     async function hedefBelirle(lat, lng, isim = "Hedef Noktası") {
       if (navigasyonModu) {
         navigasyonModu = false;
+        aktifRotaKoordinatlari = [];
         document.getElementById("navigasyon-bar").style.display = "none";
         document.getElementById("arama-kapsayici").style.display = "block";
         document.getElementById("msj").style.display = "block";
@@ -1190,6 +1231,7 @@
       rotaKatmanlari.forEach(k => map.removeLayer(k));
       rotaKatmanlari = [];
       sonPuanliRotalar = [];
+      aktifRotaKoordinatlari = [];
 
       const mesafeKutusu = document.getElementById('mesafe-bilgisi');
       mesafeKutusu.style.display = "block";
