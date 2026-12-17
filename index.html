@@ -84,13 +84,19 @@
       display: none; position: absolute; top: 18px; left: 50%; transform: translateX(-50%);
       z-index: 1100; background: rgba(255,255,255,.97); border: 1px solid var(--line);
       border-radius: 14px; padding: 10px 14px; box-shadow: 0 8px 24px rgba(31,45,61,.16);
-      align-items: center; gap: 12px; max-width: calc(100vw - 24px); backdrop-filter: blur(10px);
+      align-items: center; gap: 10px; max-width: calc(100vw - 24px); backdrop-filter: blur(10px);
     }
     #navigasyon-bar .nav-bilgi { font-size: 13px; font-weight: 650; color: var(--ink); line-height: 1.35; }
     #navigasyon-bar .nav-bilgi small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; }
+    .nav-butonlar { display: flex; gap: 6px; flex-shrink: 0; }
+    #navigasyon-vardim {
+      border: 0; background: #1f8f5f; color: #fff; border-radius: 9px;
+      padding: 8px 11px; font-size: 12px; font-weight: 650; cursor: pointer; white-space: nowrap;
+    }
+    #navigasyon-vardim:hover { background: #16734b; }
     #navigasyon-kapat {
       border: 0; background: #dc3545; color: #fff; border-radius: 9px;
-      padding: 8px 12px; font-size: 12px; font-weight: 650; cursor: pointer; white-space: nowrap;
+      padding: 8px 11px; font-size: 12px; font-weight: 650; cursor: pointer; white-space: nowrap;
     }
     #navigasyon-kapat:hover { background: #b52a37; }
 
@@ -100,10 +106,7 @@
       font-weight:650; width:100%; transition:.18s ease;
     }
     .btn-rota:hover { background: #0056b3; transform: scale(1.02); }
-    .btn-iptal {
-      background: #dc3545;
-      margin-top: 6px;
-    }
+    .btn-iptal { background: #dc3545; margin-top: 6px; }
     .btn-iptal:hover { background: #b52a37; }
 
     .arama-kapsayici {
@@ -169,6 +172,48 @@
       100% { transform: scale(1.8); opacity: 0; }
     }
 
+    /* Acil Durum (SOS) Butonu ve Penceresi */
+    #sos-btn {
+      position: absolute; right: 10px; bottom: 96px; z-index: 1200;
+      width: 52px; height: 52px; border-radius: 50%;
+      border: 3px solid #ffffff; background: #dc2626; color: #ffffff;
+      font-weight: 800; font-size: 13px; letter-spacing: 0.5px; cursor: pointer;
+      box-shadow: 0 6px 20px rgba(220, 38, 38, 0.45);
+      display: grid; place-items: center;
+    }
+    #sos-btn:hover { background: #b91c1c; transform: scale(1.06); }
+    #sos-btn.siren-caliyor { animation: sosNabiz 0.7s ease-in-out infinite; background: #991b1b; }
+    @keyframes sosNabiz {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.75); }
+      50% { box-shadow: 0 0 0 14px rgba(220, 38, 38, 0); }
+    }
+    .sos-kisi-kutu {
+      background: #f8fafc; border: 1px solid #e5eaf0; border-radius: 11px;
+      padding: 10px 12px; margin: 10px 0 12px; font-size: 12px;
+    }
+    .sos-kisi-ust { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .sos-duzenle-btn {
+      border: 0; background: #eaf3ff; color: #2878d0; border-radius: 7px;
+      padding: 5px 9px; font-size: 11px; font-weight: 650; cursor: pointer;
+    }
+    .sos-form { display: none; margin-top: 10px; border-top: 1px solid #e5eaf0; padding-top: 8px; }
+    .sos-aksiyonlar { display: flex; flex-direction: column; gap: 8px; }
+    .sos-aksiyon-btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; border: 0; border-radius: 11px; padding: 12px 14px;
+      color: #ffffff; font-size: 14px; font-weight: 700; cursor: pointer;
+      text-decoration: none; text-align: center;
+    }
+    .sos-aksiyon-btn:hover { filter: brightness(0.93); transform: translateY(-1px); }
+    .sos-wa { background: #1ea851; }
+    .sos-sms { background: #2878d0; }
+    .sos-112 { background: #dc2626; }
+    .sos-acik { background: #0f766e; }
+    .sos-siren { background: #d97706; }
+    .sos-siren.aktif { background: #991b1b; }
+    .sos-guvende { background: #16a34a; }
+    .sos-iki-sutun { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
     .hesap-alani { position:absolute; top:18px; right:18px; z-index:1200; }
     .hesap-ikon {
       padding:11px 16px; background:#fff; border:1px solid var(--line);
@@ -224,20 +269,21 @@
     .yorum-karti { border:1px solid #edf0f4; border-radius:10px; padding:11px; margin:9px 0; background:#fcfdff; }
     .yorum-yazar { font-weight:700; font-size:13px; color:#253247; margin-bottom:4px; }
     .yorum-meta { color:#778397; font-size:12px; }
-    .modal-arka { display:none; position:absolute; inset:0; z-index:1500; background:rgba(20,32,48,.25); }
-    .modal-kutu { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:390px; max-width:calc(100vw - 28px); max-height:85vh; overflow:auto; background:#fff; border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 15px 45px rgba(20,32,48,.22); }
+    .modal-arka { display:none; position:absolute; inset:0; z-index:1500; background:rgba(20,32,48,.32); }
+    .modal-kutu { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:390px; max-width:calc(100vw - 28px); max-height:86vh; overflow:auto; background:#fff; border:1px solid var(--line); border-radius:16px; padding:18px; box-shadow:0 15px 45px rgba(20,32,48,.22); }
     .modal-ust { display:flex; justify-content:space-between; align-items:center; gap:10px; }
     .modal-ust h3 { margin:0; font-size:18px; }
     .yildiz-ozet { color:#a66d00; font-weight:700; font-size:13px; }
     @media (max-width:520px) {
       .arama-kapsayici { top:76px; left:10px; width:calc(100vw - 20px); max-width:none; }
       .hesap-alani { top:14px; right:12px; }
-      .msj { top:auto; bottom:18px; left:10px; transform:none; max-width:calc(100vw - 20px); }
-      #navigasyon-bar { top: auto; bottom: 16px; left: 10px; transform: none; width: calc(100vw - 20px); justify-content: space-between; }
-      #gorunen-isletmeler { left:10px; bottom:70px; width:calc(100vw - 20px); max-width:none; max-height:30vh; }
+      .msj { top:auto; bottom:18px; left:10px; transform:none; max-width:calc(100vw - 80px); }
+      #navigasyon-bar { top: auto; bottom: 16px; left: 10px; transform: none; width: calc(100vw - 20px); justify-content: space-between; flex-wrap: wrap; }
+      #gorunen-isletmeler { left:10px; bottom:70px; width:calc(100vw - 80px); max-width:none; max-height:30vh; }
       #gorunen-liste { max-height:calc(30vh - 55px); }
       .hesap-paneli { top:66px; right:10px; width:calc(100vw - 20px); max-width:none; }
       .auth-kutu { top:66px; right:10px; width:calc(100vw - 20px); }
+      #sos-btn { bottom: 104px; right: 10px; }
     }
   </style>
 </head>
@@ -270,6 +316,7 @@
       <div class="bilgi-satiri"><small>Ad Soyad</small><strong id="profil-adsoyad">-</strong></div>
       <div class="bilgi-satiri"><small>E-posta adresi</small><strong id="profil-email">-</strong></div>
       <div class="bilgi-satiri"><small>Cinsiyet</small><strong id="profil-cinsiyet">-</strong></div>
+      <div class="bilgi-satiri"><small>Acil Durum Kişisi</small><strong id="profil-acil-kisi">Belirtilmemiş</strong></div>
       <button class="aksiyon-btn" style="width:100%;margin-top:14px" type="button" onclick="panelAc('ayarlar')">Profili Düzenle</button>
     </div>
 
@@ -283,6 +330,8 @@
         <option value="Kadın">Kadın</option><option value="Erkek">Erkek</option>
         <option value="Belirtmek istemiyorum">Belirtmek istemiyorum</option>
       </select>
+      <label>Acil Durum Kişisi Adı</label><input id="ayar-acil-ad" maxlength="60" placeholder="Örn: Annem">
+      <label>Acil Durum Telefonu</label><input id="ayar-acil-tel" type="tel" maxlength="20" placeholder="05XX XXX XX XX">
       <button class="aksiyon-btn" style="width:100%;margin-top:14px" onclick="profilGuncelle()">Değişiklikleri Kaydet</button>
     </div>
 
@@ -345,11 +394,16 @@
 
   <div id="navigasyon-bar">
     <div class="nav-bilgi" id="nav-bilgi"></div>
-    <button type="button" id="navigasyon-kapat" onclick="navigasyonuBitir()">Rotayı Kapat</button>
+    <div class="nav-butonlar">
+      <button type="button" id="navigasyon-vardim" onclick="vardimBildir()">✓ Vardım</button>
+      <button type="button" id="navigasyon-kapat" onclick="navigasyonuBitir()">Rotayı Kapat</button>
+    </div>
   </div>
 
   <div class="msj" id="msj">Konumunuz bulunuyor...</div>
   <div id="map"></div>
+
+  <button type="button" id="sos-btn" onclick="sosModalAc()" aria-label="Acil Durum Menüsü" title="Acil Durum (SOS)">SOS</button>
 
   <aside id="gorunen-isletmeler" aria-live="polite">
     <div class="gorunen-ust">
@@ -382,6 +436,43 @@
     </section>
   </div>
 
+  <div class="modal-arka" id="sos-modal-arka" style="z-index:1600;" onclick="if(event.target===this) sosModalKapat()">
+    <section class="modal-kutu form-alani" role="dialog" aria-modal="true" aria-labelledby="sos-modal-baslik">
+      <div class="modal-ust">
+        <h3 id="sos-modal-baslik" style="color:#dc2626;">🚨 Acil Durum Yardım</h3>
+        <button class="panel-kapat" type="button" onclick="sosModalKapat()" aria-label="Kapat">×</button>
+      </div>
+
+      <div class="sos-kisi-kutu">
+        <div class="sos-kisi-ust">
+          <div>
+            <small style="display:block;color:#7a8798;">Acil Durum Kişisi</small>
+            <strong id="sos-kisi-ozet">Henüz kayıtlı kişi yok</strong>
+          </div>
+          <button type="button" class="sos-duzenle-btn" onclick="sosKisiFormAcKapat()">Düzenle</button>
+        </div>
+        <div class="sos-form" id="sos-kisi-form">
+          <label>Kişi Adı</label>
+          <input id="sos-ad-input" maxlength="60" placeholder="Örn: Annem, Ablam">
+          <label>Telefon Numarası</label>
+          <input id="sos-tel-input" type="tel" maxlength="20" placeholder="05XX XXX XX XX">
+          <button type="button" class="aksiyon-btn" style="width:100%;margin-top:10px;" onclick="sosKisiKaydetButonu()">Kişiyi Kaydet</button>
+        </div>
+      </div>
+
+      <div class="sos-aksiyonlar">
+        <button type="button" class="sos-aksiyon-btn sos-wa" onclick="acilKonumGonder('whatsapp')">💬 WhatsApp ile Konum Gönder</button>
+        <div class="sos-iki-sutun">
+          <button type="button" class="sos-aksiyon-btn sos-sms" onclick="acilKonumGonder('sms')">✉ SMS Konum</button>
+          <a class="sos-aksiyon-btn sos-112" href="tel:112">📞 112 Acil Ara</a>
+        </div>
+        <button type="button" class="sos-aksiyon-btn sos-acik" onclick="enYakinAcikIsletmeyeGit()">🏪 En Yakın Açık İşletmeye Git</button>
+        <button type="button" class="sos-aksiyon-btn sos-siren" id="sos-siren-btn" onclick="sirenAcKapat()">🔊 Dikkat Çekici Siren Çal</button>
+        <button type="button" class="sos-aksiyon-btn sos-guvende" onclick="guvendeyimGonder()">✅ Güvendeyim / Vardım Mesajı</button>
+      </div>
+    </section>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     const SUPABASE_URL = "https://xojfsfewtoblpovvttzr.supabase.co";
@@ -409,6 +500,7 @@
       document.getElementById("hesap-menusu").style.display = "none";
       panelleriKapat();
       if (panelTuru === "bilgiler") {
+        sosArayuzGuncelle();
         document.getElementById("bilgiler-paneli").style.display = "block";
       } else if (panelTuru === "yorumlar") {
         document.getElementById("yorumlar-paneli").style.display = "block";
@@ -416,9 +508,12 @@
       } else if (panelTuru === "ayarlar") {
         const u = aktifKullanici;
         const m = (u && u.user_metadata) || {};
+        const acil = acilKisiGetir();
         document.getElementById("ayar-ad").value = m.kullanici_adi || "";
         document.getElementById("ayar-soyad").value = m.kullanici_soyadi || "";
         document.getElementById("ayar-cinsiyet").value = m.cinsiyet || "Belirtmek istemiyorum";
+        document.getElementById("ayar-acil-ad").value = acil.ad || "";
+        document.getElementById("ayar-acil-tel").value = acil.tel || "";
         document.getElementById("ayarlar-paneli").style.display = "block";
       }
     }
@@ -430,6 +525,254 @@
     }
 
     let aktifKullanici = null;
+
+    // ACİL DURUM (SOS) YÖNETİMİ
+    const ACIL_KISI_STORAGE_KEY = "guvenli_yol_acil_kisi_v1";
+
+    function telefonNormalize(tel) {
+      let rakam = String(tel || "").replace(/\D/g, "");
+      if (rakam.startsWith("00")) rakam = rakam.slice(2);
+      if (rakam.length === 11 && rakam.startsWith("0")) {
+        rakam = "90" + rakam.slice(1);
+      } else if (rakam.length === 10 && rakam.startsWith("5")) {
+        rakam = "90" + rakam;
+      }
+      return rakam;
+    }
+
+    function acilKisiGetir() {
+      const m = (aktifKullanici && aktifKullanici.user_metadata) || {};
+      if (m.acil_kisi_tel) {
+        return { ad: m.acil_kisi_adi || "Acil Durum Kişisi", tel: m.acil_kisi_tel };
+      }
+      try {
+        const kayit = JSON.parse(localStorage.getItem(ACIL_KISI_STORAGE_KEY) || "null");
+        if (kayit && kayit.tel) return { ad: kayit.ad || "Acil Durum Kişisi", tel: kayit.tel };
+      } catch (e) {}
+      return { ad: "", tel: "" };
+    }
+
+    async function acilKisiKaydet(ad, tel) {
+      const temizAd = String(ad || "").trim();
+      const temizTel = String(tel || "").trim();
+      try {
+        localStorage.setItem(ACIL_KISI_STORAGE_KEY, JSON.stringify({ ad: temizAd, tel: temizTel }));
+      } catch (e) {}
+
+      if (supabaseClient && aktifKullanici) {
+        const { data, error } = await supabaseClient.auth.updateUser({
+          data: { acil_kisi_adi: temizAd, acil_kisi_tel: temizTel }
+        });
+        if (!error && data && data.user) {
+          aktifKullanici = data.user;
+        }
+      }
+      sosArayuzGuncelle();
+    }
+
+    function sosArayuzGuncelle() {
+      const acil = acilKisiGetir();
+      const ozetMetin = acil.tel
+        ? `${acil.ad || "Acil Kişi"} (${acil.tel})`
+        : "Henüz kayıtlı kişi yok";
+
+      const sosOzet = document.getElementById("sos-kisi-ozet");
+      if (sosOzet) sosOzet.textContent = ozetMetin;
+
+      const profilAcil = document.getElementById("profil-acil-kisi");
+      if (profilAcil) profilAcil.textContent = acil.tel ? ozetMetin : "Belirtilmemiş";
+    }
+
+    function sosModalAc() {
+      sosArayuzGuncelle();
+      const acil = acilKisiGetir();
+      document.getElementById("sos-ad-input").value = acil.ad || "";
+      document.getElementById("sos-tel-input").value = acil.tel || "";
+      document.getElementById("sos-kisi-form").style.display = acil.tel ? "none" : "block";
+      document.getElementById("sos-modal-arka").style.display = "block";
+    }
+
+    function sosModalKapat() {
+      document.getElementById("sos-modal-arka").style.display = "none";
+    }
+
+    function sosKisiFormAcKapat() {
+      const form = document.getElementById("sos-kisi-form");
+      form.style.display = (form.style.display === "block") ? "none" : "block";
+    }
+
+    async function sosKisiKaydetButonu() {
+      const ad = document.getElementById("sos-ad-input").value.trim();
+      const tel = document.getElementById("sos-tel-input").value.trim();
+      if (telefonNormalize(tel).length < 10) {
+        return alert("Lütfen geçerli bir telefon numarası girin (Örn: 05XX XXX XX XX).");
+      }
+      await acilKisiKaydet(ad || "Acil Durum Kişisi", tel);
+      document.getElementById("sos-kisi-form").style.display = "none";
+      alert("Acil durum kişisi kaydedildi.");
+    }
+
+    function konumLinkiOlustur() {
+      if (Number.isFinite(guncelEnlem) && Number.isFinite(guncelBoylam)) {
+        return `https://maps.google.com/?q=${guncelEnlem.toFixed(6)},${guncelBoylam.toFixed(6)}`;
+      }
+      return null;
+    }
+
+    function acilKonumGonder(kanal) {
+      const acil = acilKisiGetir();
+      const numara = telefonNormalize(acil.tel);
+      if (numara.length < 10) {
+        document.getElementById("sos-kisi-form").style.display = "block";
+        document.getElementById("sos-tel-input").focus();
+        return alert("Önce acil durum kişisinin telefon numarasını kaydedin.");
+      }
+
+      const konumLinki = konumLinkiOlustur();
+      const mesaj = konumLinki
+        ? `ACİL DURUM! Yardıma ihtiyacım var. Şu anki konumum: ${konumLinki}`
+        : `ACİL DURUM! Yardıma ihtiyacım var. (GPS konumum henüz alınamadı, lütfen beni ara.)`;
+
+      if (kanal === "whatsapp") {
+        window.open(`https://wa.me/${numara}?text=${encodeURIComponent(mesaj)}`, "_blank", "noopener");
+      } else if (kanal === "sms") {
+        window.location.href = `sms:+${numara}?body=${encodeURIComponent(mesaj)}`;
+      }
+    }
+
+    function guvendeyimGonder() {
+      const acil = acilKisiGetir();
+      const numara = telefonNormalize(acil.tel);
+      if (numara.length < 10) {
+        sosModalAc();
+        document.getElementById("sos-kisi-form").style.display = "block";
+        return alert("Önce acil durum kişisinin telefon numarasını kaydedin.");
+      }
+
+      const konumLinki = konumLinkiOlustur();
+      const mesaj = konumLinki
+        ? `Hedefime ulaştım, güvendeyim. Konumum: ${konumLinki}`
+        : `Hedefime ulaştım, güvendeyim.`;
+
+      window.open(`https://wa.me/${numara}?text=${encodeURIComponent(mesaj)}`, "_blank", "noopener");
+    }
+
+    function vardimBildir() {
+      const acil = acilKisiGetir();
+      if (telefonNormalize(acil.tel).length < 10) {
+        sosModalAc();
+        document.getElementById("sos-kisi-form").style.display = "block";
+        return alert("Vardım mesajı göndermek için önce acil durum kişisi kaydedin.");
+      }
+      guvendeyimGonder();
+      rotayiIptalEt();
+    }
+
+    function enYakinAcikIsletmeyeGit() {
+      if (!kulkonum || !Number.isFinite(guncelEnlem) || !Number.isFinite(guncelBoylam)) {
+        return alert("Konumunuz henüz belirlenemedi. GPS iznini kontrol edin.");
+      }
+      const aciklar = yerlerListesi.filter(y =>
+        y._suAnAcik && Number.isFinite(Number(y.lat)) && Number.isFinite(Number(y.lon))
+      );
+      if (!aciklar.length) {
+        return alert("Haritada şu an açık olarak kayıtlı işletme bulunamadı.");
+      }
+
+      let enYakin = null;
+      let enKisaKm = Infinity;
+      aciklar.forEach(y => {
+        const km = mesafeHesapla(guncelEnlem, guncelBoylam, Number(y.lat), Number(y.lon));
+        if (km < enKisaKm) {
+          enKisaKm = km;
+          enYakin = y;
+        }
+      });
+
+      if (!enYakin) return;
+      sosModalKapat();
+      const ad = `🟢 ${enYakin.isim || "En Yakın Açık İşletme"}`;
+      hedefBelirle(Number(enYakin.lat), Number(enYakin.lon), ad);
+      map.setView([Number(enYakin.lat), Number(enYakin.lon)], 16);
+    }
+
+    // DİKKAT ÇEKİCİ SİREN (Web Audio API)
+    let sirenAktif = false;
+    let sirenAudioCtx = null;
+    let sirenOsc = null;
+    let sirenTimer = null;
+
+    function sirenDurdur() {
+      sirenAktif = false;
+      if (sirenTimer) {
+        clearInterval(sirenTimer);
+        sirenTimer = null;
+      }
+      if (sirenOsc) {
+        try { sirenOsc.stop(); sirenOsc.disconnect(); } catch (e) {}
+        sirenOsc = null;
+      }
+      if (sirenAudioCtx) {
+        try { sirenAudioCtx.close(); } catch (e) {}
+        sirenAudioCtx = null;
+      }
+      const btn = document.getElementById("sos-siren-btn");
+      if (btn) {
+        btn.classList.remove("aktif");
+        btn.textContent = "🔊 Dikkat Çekici Siren Çal";
+      }
+      const sosBtn = document.getElementById("sos-btn");
+      if (sosBtn) sosBtn.classList.remove("siren-caliyor");
+    }
+
+    function sirenAcKapat() {
+      if (sirenAktif) {
+        sirenDurdur();
+        return;
+      }
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) {
+        return alert("Tarayıcınız sesli siren özelliğini desteklemiyor.");
+      }
+
+      try {
+        sirenAudioCtx = new AudioCtx();
+        sirenOsc = sirenAudioCtx.createOscillator();
+        const gain = sirenAudioCtx.createGain();
+
+        sirenOsc.type = "sawtooth";
+        sirenOsc.frequency.setValueAtTime(700, sirenAudioCtx.currentTime);
+        gain.gain.setValueAtTime(0.55, sirenAudioCtx.currentTime);
+
+        sirenOsc.connect(gain);
+        gain.connect(sirenAudioCtx.destination);
+        sirenOsc.start();
+
+        let yuksek = true;
+        sirenTimer = setInterval(() => {
+          if (!sirenAudioCtx || !sirenOsc) return;
+          const now = sirenAudioCtx.currentTime;
+          sirenOsc.frequency.cancelScheduledValues(now);
+          sirenOsc.frequency.setValueAtTime(sirenOsc.frequency.value, now);
+          sirenOsc.frequency.linearRampToValueAtTime(yuksek ? 1400 : 650, now + 0.32);
+          yuksek = !yuksek;
+        }, 350);
+
+        sirenAktif = true;
+        const btn = document.getElementById("sos-siren-btn");
+        if (btn) {
+          btn.classList.add("aktif");
+          btn.textContent = "🔇 Sireni Durdur";
+        }
+        const sosBtn = document.getElementById("sos-btn");
+        if (sosBtn) sosBtn.classList.add("siren-caliyor");
+      } catch (e) {
+        sirenDurdur();
+        alert("Siren başlatılamadı. Telefonunuzun ses ayarlarını kontrol edin.");
+      }
+    }
+
+    window.addEventListener("pagehide", sirenDurdur);
 
     function hesapArayuzunuGuncelle(user) {
       aktifKullanici = user || null;
@@ -458,6 +801,15 @@
         document.getElementById("profil-gorunen-ad").textContent = tamAd || "Kullanıcı";
         document.getElementById("profil-email-ozet").textContent = user.email || "";
         document.getElementById("profil-buyuk-harfler").textContent = basHarfler || "?";
+
+        if (metadata.acil_kisi_tel) {
+          try {
+            localStorage.setItem(ACIL_KISI_STORAGE_KEY, JSON.stringify({
+              ad: metadata.acil_kisi_adi || "Acil Durum Kişisi",
+              tel: metadata.acil_kisi_tel
+            }));
+          } catch (e) {}
+        }
       } else {
         oturumDugmesi.style.display = "inline-block";
         profilDairesi.style.display = "none";
@@ -467,6 +819,7 @@
         document.getElementById("hesap-menusu").style.display = "none";
         panelleriKapat();
       }
+      sosArayuzGuncelle();
     }
 
     async function profilGuncelle() {
@@ -474,11 +827,27 @@
       const ad = document.getElementById("ayar-ad").value.trim();
       const soyad = document.getElementById("ayar-soyad").value.trim();
       const cinsiyet = document.getElementById("ayar-cinsiyet").value;
+      const acilAd = document.getElementById("ayar-acil-ad").value.trim();
+      const acilTel = document.getElementById("ayar-acil-tel").value.trim();
+
       if (!ad || !soyad) return alert("Ad ve soyad boş bırakılamaz.");
+      if (acilTel && telefonNormalize(acilTel).length < 10) {
+        return alert("Acil durum telefonu geçerli değil (Örn: 05XX XXX XX XX).");
+      }
+
       const { data, error } = await supabaseClient.auth.updateUser({
-        data: { kullanici_adi: ad, kullanici_soyadi: soyad, cinsiyet }
+        data: {
+          kullanici_adi: ad,
+          kullanici_soyadi: soyad,
+          cinsiyet,
+          acil_kisi_adi: acilAd,
+          acil_kisi_tel: acilTel
+        }
       });
       if (error) return alert("Profil güncellenemedi: " + error.message);
+      try {
+        localStorage.setItem(ACIL_KISI_STORAGE_KEY, JSON.stringify({ ad: acilAd, tel: acilTel }));
+      } catch (e) {}
       hesapArayuzunuGuncelle(data.user);
       alert("Profil bilgileriniz güncellendi.");
       panelleriKapat();
@@ -749,7 +1118,6 @@
     } else {
       hesapArayuzunuGuncelle(null);
     }
-
     // HARİTA KURULUMU
     const map = L.map('map', { zoomControl: false }).setView([37.7500, 29.0950], 14);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
@@ -784,6 +1152,7 @@
     let guncelEnlem = null;
     let guncelBoylam = null;
     let guvenlikPuanHaritasi = {};
+    let rotaIstekId = 0;
 
     function yolTooltipMetni(yol) {
       const puan = guvenlikPuanHaritasi[yolKimligi(yol)];
@@ -1058,7 +1427,6 @@
     });
 
     gpsTakibiniBaslat();
-    let rotaIstekId = 0;
 
     function kalkanSvg() {
       return '<svg viewBox="0 0 24 28" aria-hidden="true"><path d="M12 1.8 21 5v7.2c0 6-3.8 10.7-9 13.8-5.2-3.1-9-7.8-9-13.8V5z"/></svg>';
@@ -1319,7 +1687,6 @@
       document.getElementById("navigasyon-bar").style.display = "flex";
     }
 
-    // Seçili hedefi, rotaları ve arama kutusunu temizleyip ilk haline döndürür
     function rotayiIptalEt() {
       rotaIstekId++;
       navigasyonModu = false;
@@ -1437,7 +1804,6 @@
           })
         });
 
-        // İstek sürerken "Rota İptal" veya yeni hedef seçildiyse eski yanıtı yoksay
         if (gecerliIstekId !== rotaIstekId) return;
 
         if (!yanit.ok) throw new Error("Yaya rota servisi yanıt vermedi.");
