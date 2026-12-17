@@ -91,15 +91,6 @@ function hesapArayuzunuGuncelle(user) {
     document.getElementById("profil-gorunen-ad").textContent = tamAd || "Kullanıcı";
     document.getElementById("profil-email-ozet").textContent = user.email || "";
     document.getElementById("profil-buyuk-harfler").textContent = basHarfler || "?";
-
-    if (metadata.acil_kisi_tel) {
-      try {
-        localStorage.setItem(ACIL_KISI_STORAGE_KEY, JSON.stringify({
-          ad: metadata.acil_kisi_adi || "Acil Durum Kişisi",
-          tel: metadata.acil_kisi_tel
-        }));
-      } catch (e) {}
-    }
   } else {
     oturumDugmesi.style.display = "inline-block";
     profilDairesi.style.display = "none";
@@ -135,9 +126,6 @@ async function profilGuncelle() {
     }
   });
   if (error) return alert("Profil güncellenemedi: " + error.message);
-  try {
-    localStorage.setItem(ACIL_KISI_STORAGE_KEY, JSON.stringify({ ad: acilAd, tel: acilTel }));
-  } catch (e) {}
   hesapArayuzunuGuncelle(data.user);
   alert("Profil bilgileriniz güncellendi.");
   panelleriKapat();
@@ -147,7 +135,11 @@ async function cikisYap() {
   if (!supabaseClient) return alert("Supabase bağlantısı kurulamadı.");
   const { error } = await supabaseClient.auth.signOut();
   if (error) alert("Çıkış yapılamadı: " + error.message);
-  else { alert("Oturumunuz kapatıldı."); hesapArayuzunuGuncelle(null); }
+  else {
+    try { localStorage.removeItem(ACIL_KISI_STORAGE_KEY); } catch (e) {}
+    alert("Oturumunuz kapatıldı.");
+    hesapArayuzunuGuncelle(null);
+  }
 }
 
 async function girisKontrol(event) {
@@ -205,10 +197,14 @@ function telefonNormalize(tel) {
 }
 
 function acilKisiGetir() {
-  const m = (aktifKullanici && aktifKullanici.user_metadata) || {};
-  if (m.acil_kisi_tel) {
-    return { ad: m.acil_kisi_adi || "Acil Durum Kişisi", tel: m.acil_kisi_tel };
+  if (aktifKullanici) {
+    const m = aktifKullanici.user_metadata || {};
+    if (m.acil_kisi_tel) {
+      return { ad: m.acil_kisi_adi || "Acil Durum Kişisi", tel: m.acil_kisi_tel };
+    }
+    return { ad: "", tel: "" };
   }
+
   try {
     const kayit = JSON.parse(localStorage.getItem(ACIL_KISI_STORAGE_KEY) || "null");
     if (kayit && kayit.tel) return { ad: kayit.ad || "Acil Durum Kişisi", tel: kayit.tel };
@@ -219,9 +215,6 @@ function acilKisiGetir() {
 async function acilKisiKaydet(ad, tel) {
   const temizAd = String(ad || "").trim();
   const temizTel = String(tel || "").trim();
-  try {
-    localStorage.setItem(ACIL_KISI_STORAGE_KEY, JSON.stringify({ ad: temizAd, tel: temizTel }));
-  } catch (e) {}
 
   if (supabaseClient && aktifKullanici) {
     const { data, error } = await supabaseClient.auth.updateUser({
@@ -230,7 +223,12 @@ async function acilKisiKaydet(ad, tel) {
     if (!error && data && data.user) {
       aktifKullanici = data.user;
     }
+  } else {
+    try {
+      localStorage.setItem(ACIL_KISI_STORAGE_KEY, JSON.stringify({ ad: temizAd, tel: temizTel }));
+    } catch (e) {}
   }
+
   sosArayuzGuncelle();
 }
 
